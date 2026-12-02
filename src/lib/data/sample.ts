@@ -1,5 +1,5 @@
 // Sample content shared by all demo coaches. The prototype's "today" is
-// Monday 10 November 2025, 09:00.
+// Wednesday 12 November 2025, 10:23 (the calendar's clock, NOW in schedule.ts).
 
 export const DEMO_STUDENT = { first: "Alex", last: "Moreau", initials: "AM" }
 
@@ -89,9 +89,9 @@ export type CalEvent = {
 }
 
 export const EVENTS: CalEvent[] = [
-  { id: "e1", kind: "live", title: "Live trading · NY open", day: "Mon", date: "10 Nov", time: "15:30", live: false, inMinutes: 390, seats: "41 signed up" },
-  { id: "e2", kind: "call", title: "Q&A call", day: "Tue", date: "11 Nov", time: "18:00", seats: "34 signed up" },
-  { id: "e3", kind: "news", title: "US CPI", day: "Wed", date: "12 Nov", time: "14:30", noTrade: true, impact: "high", forecast: "3.1%", previous: "3.2%", inMinutes: 3210 },
+  { id: "e1", kind: "live", title: "Live trading · NY open", day: "Wed", date: "12 Nov", time: "15:30", live: false, inMinutes: 307, seats: "41 signed up" },
+  { id: "e2", kind: "call", title: "Q&A call", day: "Thu", date: "13 Nov", time: "18:00", seats: "34 signed up" },
+  { id: "e3", kind: "news", title: "US CPI", day: "Wed", date: "12 Nov", time: "14:30", noTrade: true, impact: "high", forecast: "3.1%", previous: "3.2%", inMinutes: 247 },
   { id: "e4", kind: "workshop", title: "Workshop · Journaling that works", day: "Thu", date: "13 Nov", time: "11:00", seats: "12 of 20 seats" },
   { id: "e5", kind: "one-on-one", title: "1:1 with coach", day: "Fri", date: "14 Nov", time: "16:00" },
   { id: "e6", kind: "news", title: "FOMC minutes", day: "Thu", date: "13 Nov", time: "20:00", impact: "medium" },
@@ -183,7 +183,7 @@ export const AI_SAMPLE = {
   source: "Module 2 · Stops that make sense, 12:40",
 }
 
-// ---------- Extra series for the visual widgets ("now" is Monday 09:00)
+// ---------- Extra series for the visual widgets ("now" is Wednesday 10:30)
 
 /** Today's schedule, for timeline views. Times as decimal hours. */
 export const TODAY = [
@@ -191,7 +191,7 @@ export const TODAY = [
   { title: "Live trading · NY open", start: 15.5, end: 17, kind: "live" as const },
   { title: "Q&A", start: 18, end: 18.75, kind: "call" as const },
 ]
-export const NOW_HOUR = 9
+export const NOW_HOUR = 10.5
 
 /** Last 10 trading days: did the student keep every rule? */
 export const RULE_DAYS = [true, true, false, true, true, true, false, true, true, true]
@@ -253,10 +253,10 @@ export const AI_INSIGHT = {
 }
 
 export const CALL_SLOTS = [
-  { day: "Tue", date: "11 Nov", times: ["10:00", "14:30"] },
-  { day: "Wed", date: "12 Nov", times: [] as string[] },
+  { day: "Wed", date: "12 Nov", times: ["14:30"] },
   { day: "Thu", date: "13 Nov", times: ["09:00", "11:00", "16:00"] },
   { day: "Fri", date: "14 Nov", times: ["13:00"] },
+  { day: "Mon", date: "17 Nov", times: [] as string[] },
 ]
 export const CALL_ALLOWANCE = { used: 1, included: 2, length: 30 }
 

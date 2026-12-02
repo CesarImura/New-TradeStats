@@ -1,8 +1,10 @@
 // Coach-side sample data: students, team, money, AI, ranking.
-// The prototype's "today" is Monday 10 November 2025, 09:00.
+// "Today" is the demo clock (lib/clock.ts): Wednesday 12 November 2025.
 
 import type { Health } from "./sample"
 import { generatedStudents } from "./people-generated"
+import { TODAY_ISO } from "./schedule"
+import { PAYMENT_ALERTS, type AlertKind } from "./payment-alerts"
 
 export type Student = {
   id: string
@@ -34,10 +36,10 @@ const H = (when: string, text: string) => ({ when, text })
 
 const FEATURED_STUDENTS: Student[] = [
   {
-    id: "s1", name: "Alex Moreau", initials: "AM", email: "alex.moreau@mail.com", tier: "desk", group: "Futures A", progress: 62, lastActive: "2 h ago", activeDays: 11, health: "red", reason: "Payment failed",
-    joined: "18 Jun 2025", paid: 645, broker: true, discord: true, country: "FR", trades30: 41, rules: 94,
+    id: "s1", name: "Alex Moreau", initials: "AM", email: "alex.moreau@mail.com", tier: "core", progress: 62, lastActive: "2 h ago", activeDays: 11, health: "red", reason: "Payment failed",
+    joined: "18 Jun 2025", paid: 245, broker: true, discord: true, country: "FR", trades30: 41, rules: 94,
     notes: [{ by: "Marco", when: "31 Oct", text: "Wants to pass a 50K funded challenge before December. Push the daily loss limit module." }],
-    history: [H("Today 07:12", "Payment of €129 failed (card declined)"), H("Fri 7 Nov", "Asked for review: NQ long −1.2R"), H("6 Oct", "Joined Futures A"), H("18 Jun", "Joined Trading Desk")],
+    history: [H("Today 07:12", "Payment of €49 failed (card declined)"), H("Fri 7 Nov", "Asked for review: NQ long −1.2R"), H("18 Jun", "Joined Inner Circle")],
   },
   {
     id: "s2", name: "Mia Sørensen", initials: "MS", email: "mia.s@proton.me", tier: "desk", group: "Futures A", progress: 48, lastActive: "today", activeDays: 13, health: "amber", reason: "Broke loss limit twice",
@@ -104,12 +106,12 @@ const FEATURED_STUDENTS: Student[] = [
   {
     id: "s16", name: "Marco Bellini", initials: "MB", email: "marco.bellini@example.com", tier: "vip", progress: 62, lastActive: "today", activeDays: 6, health: "red",
     joined: "2 Nov 2025", paid: 3000, offer: { name: "Coaching Gold", plan: 4, paidCount: 2, each: 1500, next: "Tue 25 Nov", sentBy: "Ana Ribeiro", failed: true }, broker: true, discord: true, country: "IT", trades30: 23, rules: 94, notes: [],
-    history: [H("Today 06:00", "Instalment 3 of 4 failed (card declined)"), H("Today 09:12", "Instalment 2 of 4 paid"), H("2 Nov", "Joined Coaching Gold")],
+    history: [H("Today 06:00", "Instalment 3 of 4 failed (card declined)"), H("2 Nov", "Instalments 1 and 2 of 4 paid"), H("2 Nov", "Joined Coaching Gold")],
   },
   {
     id: "s17", name: "Priya Nair", initials: "PN", email: "priya.nair@example.com", tier: "vip", progress: 41, lastActive: "3 d ago", activeDays: 3, health: "red", reason: "Instalment 2 of 2 failed · retries stopped",
     joined: "6 Nov 2025", paid: 1200, offer: { name: "Coaching Silver", plan: 2, paidCount: 1, each: 1200, next: "Retries stopped", sentBy: "Kairo" }, broker: false, discord: true, country: "IN", trades30: 9, rules: 0, notes: [],
-    history: [H("Today 05:40", "Instalment 2 of 2 failed (card declined, 3 attempts)"), H("Fri 7 Nov", "Instalment 1 of 2 paid"), H("6 Nov", "Joined Coaching Silver")],
+    history: [H("Today 05:40", "Instalment 2 of 2 failed (card declined, 3 attempts)"), H("6 Nov", "Instalment 1 of 2 paid"), H("6 Nov", "Joined Coaching Silver")],
   },
   {
     id: "s18", name: "Tom Okafor", initials: "TO", email: "tom.okafor@example.com", tier: "desk", progress: 37, lastActive: "5 d ago", activeDays: 4, health: "red", reason: "Payment failed · retries stopped",
@@ -119,7 +121,7 @@ const FEATURED_STUDENTS: Student[] = [
   {
     id: "s19", name: "Jonas Weber", initials: "JW", email: "jonas@beckerfx.de", tier: "vip", progress: 18, lastActive: "6 d ago", activeDays: 2, health: "red", reason: "Dispute opened 12 Nov · respond by 5 Dec",
     joined: "29 Oct 2025", paid: 1500, offer: { name: "Coaching Gold", plan: 4, paidCount: 1, each: 1500, next: "On hold", sentBy: "Kairo" }, broker: false, discord: false, country: "DE", trades30: 0, rules: 0, notes: [],
-    history: [H("Yesterday", "Opened a dispute: product not as described"), H("29 Oct", "Joined Coaching Gold")],
+    history: [H("Today 08:05", "Opened a dispute: product not as described"), H("29 Oct", "Joined Coaching Gold")],
   },
 ]
 
@@ -146,30 +148,40 @@ export const COUPONS: Coupon[] = [
   { discount: "30% off · 3 months", active: false, code: "BF2024", kind: "percent", amount: 30, duration: "3", tiers: [], used: 100, limit: 100, ends: "2024-12-01" },
 ]
 
-export const COUPON_TODAY = "2025-11-10"
+export const COUPON_TODAY = TODAY_ISO
+/** A coupon never takes a paid plan below this price, in euros: New coupon refuses it and the checkout cuts the discount here. */
+export const COUPON_FLOOR = 10
+/** E-mails that already used each code (one use per person), in lower case. Elena's is the sample AUTUMN20 payment in Transactions. */
+export const COUPON_USES: Record<string, string[]> = { AUTUMN20: ["elena.rossi@libero.it"] }
 /** "20% off · first payment" */
 export const couponLabel = (c: Coupon) => `${c.kind === "percent" ? `${c.amount}%` : `€${c.amount}`} off · ${c.duration === "first" ? "first payment" : c.duration === "3" ? "3 months" : "forever"}`
 /** Out of date or out of uses. */
 export const couponEnded = (c: Coupon) => (!!c.ends && c.ends < COUPON_TODAY) || (c.limit !== undefined && c.used >= c.limit)
 
 export type Txn = { id: string; when: string; who: string; what: string; amount: number; status: "paid" | "failed" | "refunded" | "retrying" | "disputed"; /** One payment of an offer plan (Offers): shown under Instalments. */ instalment?: boolean }
+/** A payment that needs the coach, as a transaction: name, amount and status come from the payment alerts. */
+const TXN_STATUS: Record<AlertKind, Txn["status"]> = { dispute: "disputed", failed: "failed", retrying: "retrying" }
+const alertTxn = (alert: string, id: string, when: string, what?: string, instalment?: boolean): Txn => {
+  const a = PAYMENT_ALERTS.find((x) => x.id === alert)!
+  return { id, when, who: a.who, what: what ?? a.what, amount: a.amount, status: TXN_STATUS[a.kind], instalment }
+}
 export const TRANSACTIONS: Txn[] = [
-  { id: "x1", when: "Today 09:12", who: "Lena Ito", what: "1:1 VIP · instalment 2 of 3", amount: 130, status: "paid" },
-  { id: "x2", when: "Today 06:00", who: "Alex Moreau", what: "Inner Circle · monthly", amount: 49, status: "retrying" },
-  { id: "x3", when: "Yesterday", who: "Jonas Weber", what: "1:1 VIP", amount: 390, status: "disputed" },
-  { id: "x4", when: "Yesterday", who: "Mia Sørensen", what: "Trading Desk · monthly", amount: 129, status: "paid" },
-  { id: "x5", when: "2 d ago", who: "Tom Okafor", what: "Trading Desk · monthly", amount: 129, status: "failed" },
-  { id: "x6", when: "3 d ago", who: "Priya Nair", what: "Inner Circle · AUTUMN20", amount: 39.2, status: "paid" },
+  { id: "x1", when: "Today 09:12", who: "Mia Sørensen", what: "Trading Desk · monthly", amount: 129, status: "paid" },
+  alertTxn("jonas", "x3", "Today 08:05", "Gold · instalment 1 of 4 · sent by Kairo", true),
+  alertTxn("alex", "x2", "Today 07:12"),
+  alertTxn("tom", "x5", "Today 05:40"),
+  { id: "x4", when: "Yesterday", who: "Sara Kowalski", what: "Trading Desk · monthly", amount: 129, status: "paid" },
+  { id: "x6", when: "3 d ago", who: "Elena Rossi", what: "Inner Circle · AUTUMN20", amount: 39.2, status: "paid" },
   // Offer instalments (Figma Sales 16): the client, the plan and who sent the link.
-  { id: "x7", when: "Today 09:12", who: "Marco Bellini", what: "Gold · instalment 2 of 4 · sent by Ana", amount: 1500, status: "paid", instalment: true },
-  { id: "x8", when: "Today 06:00", who: "Daniel Okoye", what: "Platinum · instalment 3 of 6 · sent by Kairo", amount: 1600, status: "retrying", instalment: true },
-  { id: "x9", when: "Yesterday", who: "Eva Lindqvist", what: "Gold · instalment 3 of 4 · sent by Ana", amount: 1500, status: "disputed", instalment: true },
-  { id: "x10", when: "Yesterday", who: "Tom Okafor", what: "Gold · instalment 1 of 2 · sent by Ana", amount: 3000, status: "paid", instalment: true },
-  { id: "x11", when: "2 d ago", who: "Sofia Laurent", what: "Silver · instalment 2 of 4 · sent by Ana", amount: 600, status: "failed", instalment: true },
-  { id: "x12", when: "3 d ago", who: "Priya Nair", what: "Silver · instalment 1 of 2 · sent by Kairo", amount: 1200, status: "paid", instalment: true },
+  alertTxn("marco", "x7", "Today 06:00", "Gold · instalment 3 of 4 · sent by Ana", true),
+  alertTxn("priya", "x8", "Today 05:40", "Silver · instalment 2 of 2 · sent by Kairo", true),
+  { id: "x12", when: "6 Nov", who: "Priya Nair", what: "Silver · instalment 1 of 2 · sent by Kairo", amount: 1200, status: "paid", instalment: true },
+  { id: "x9", when: "4 Nov", who: "Lena Ito", what: "Silver · instalment 1 of 4 · sent by Ana", amount: 600, status: "paid", instalment: true },
+  { id: "x10", when: "2 Nov", who: "Jonas Pereira", what: "Platinum · instalment 2 of 4 · sent by Kairo", amount: 2400, status: "paid", instalment: true },
 ]
-/** Counts the Transactions filters show (the sample list above is only the newest few). */
-export const TXN_COUNTS = { all: 1210, failed: 3, disputed: 2, refunded: 4 }
+/** Counts the Transactions filters show (the sample list above is only the newest few). Failed and disputed are the alerts themselves. */
+const alertsOf = (kind: AlertKind) => PAYMENT_ALERTS.filter((a) => a.kind === kind).length
+export const TXN_COUNTS = { all: 1210, failed: alertsOf("failed"), disputed: alertsOf("dispute"), refunded: 4 }
 
 export const MONEY = {
   mrr: 37180,
@@ -232,18 +244,18 @@ export const RANK_METRICS = [
   { id: "consistency", name: "Consistency", text: "Steady results, small drawdowns" },
   { id: "return", name: "Return in %", text: "Only from verified broker trades" },
   { id: "progress", name: "Course progress", text: "Lessons done" },
-  { id: "activity", name: "Activity", text: "Journal entries, reviews, lives attended" },
+  { id: "activity", name: "Activity", text: "Journal entries, reviews, livestreams attended" },
 ]
 
-export type Competition = { id: string; name: string; metric: "rules" | "journal" | "points"; start: string; end: string; prize: string; entrants: number; winner?: string; who: "everyone" | "pick"; /** Tier and group ids when `who` is "pick". */ picked?: string[]; nicknames: boolean; /** Kept for the student side, which reads it. */ status?: "running" | "scheduled" | "ended" }
+export type Competition = { id: string; name: string; metric: "rules" | "lessons" | "points"; start: string; end: string; prize: string; entrants: number; winner?: string; who: "everyone" | "pick"; /** Tier and group ids when `who` is "pick". */ picked?: string[]; nicknames: boolean; /** Kept for the student side, which reads it. */ status?: "running" | "scheduled" | "ended" }
 export const COMPETITIONS: Competition[] = [
-  { id: "c1", name: "November discipline cup", metric: "rules", start: "2025-12-14", end: "2025-12-29", prize: "A free month", entrants: 64, who: "everyone", nicknames: true, status: "scheduled" },
-  { id: "c2", name: "October consistency cup", metric: "journal", start: "2025-10-30", end: "2025-11-29", prize: "Bragging rights", entrants: 52, winner: "Sara Kowalski", who: "everyone", nicknames: true, status: "ended" },
+  { id: "c1", name: "November discipline cup", metric: "rules", start: "2025-11-15", end: "2025-11-30", prize: "A free month", entrants: 64, who: "everyone", nicknames: true, status: "scheduled" },
+  { id: "c2", name: "October consistency cup", metric: "lessons", start: "2025-10-01", end: "2025-10-31", prize: "Bragging rights", entrants: 52, winner: "Sara Kowalski", who: "everyone", nicknames: true, status: "ended" },
 ]
-export const RANK_TODAY = "2025-12-06"
+export const RANK_TODAY = TODAY_ISO
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-/** "2025-12-14" → "Sat 14 Dec" */
+/** "2025-11-15" → "Sat 15 Nov" */
 export const dayLabel = (iso: string) => {
   const d = new Date(`${iso}T12:00:00Z`)
   return Number.isNaN(d.getTime()) ? iso : `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`
@@ -254,11 +266,11 @@ export type CompetitionState = { status: "upcoming" | "running" | "ended"; days:
 export const competitionState = (c: Competition): CompetitionState =>
   c.end < RANK_TODAY ? { status: "ended", days: 0 } : c.start > RANK_TODAY ? { status: "upcoming", days: daysBetween(RANK_TODAY, c.start) } : { status: "running", days: daysBetween(RANK_TODAY, c.end) }
 
-export const COMPETITION_METRICS = [{ value: "rules", label: "Rules kept" }, { value: "journal", label: "Journal entries" }, { value: "points", label: "Points" }] as const
+export const COMPETITION_METRICS = [{ value: "rules", label: "Rules kept" }, { value: "lessons", label: "Lessons finished" }, { value: "points", label: "Points" }] as const
 
 export const POINTS = [
   { action: "Finish a lesson", points: 10, on: true },
-  { action: "Log a trade in the journal", points: 5, on: true },
+  { action: "Pass a lesson quiz", points: 5, on: true },
   { action: "Keep every rule for a day", points: 20, on: true },
   { action: "Join a livestream", points: 5, on: false },
 ]
@@ -271,7 +283,7 @@ export const LEVELS = [
 ]
 /** The badges the admin lists, with how each is earned. */
 export const ADMIN_BADGES = [
-  { id: "b1", name: "First 10 trades", text: "Logged 10 journal entries", earned: 142 },
+  { id: "b1", name: "First 10 lessons", text: "Finished 10 lessons", earned: 142 },
   { id: "b2", name: "Rule keeper", text: "7 days with every rule kept", earned: 38 },
   { id: "b3", name: "Course finisher", text: "Finished a course", earned: 61 },
 ]

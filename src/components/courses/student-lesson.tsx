@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check } from "@/components/icons"
 import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
-import { asPreview, canAccess, findLesson, gateBefore, neighbours, openLessons, updateProgress, useCatalog, useProgress } from "@/lib/data/learning"
+import { asPreview, canAccess, findLesson, gateBefore, neighbours, openLessons, studentQuiz, updateProgress, useCatalog, useProgress } from "@/lib/data/learning"
 import { PreviewNotice, UpgradeDialog, useStudentTier } from "./shared"
 import { NotFound } from "./student-course"
 
@@ -45,8 +45,9 @@ export function StudentLesson({ courseId, lessonId }: { courseId: string; lesson
   const done = progress.done.includes(lesson.id)
   const { prev, next } = neighbours(course, lesson.id)
   const index = openLessons(course).findIndex((l) => l.id === lesson.id)
-  const quizPassed = !lesson.quiz || (progress.quiz[lesson.id] ?? -1) >= lesson.quiz.passMark
-  const nextBlocked = !!lesson.quiz?.gate && !quizPassed
+  const quiz = studentQuiz(lesson)
+  const quizPassed = !quiz || (progress.quiz[lesson.id] ?? -1) >= quiz.passMark
+  const nextBlocked = !!quiz?.gate && !quizPassed
 
   const setDone = (v: boolean) => updateProgress(coach.slug, (p) => ({ ...p, done: v ? [...new Set([...p.done, lesson.id])] : p.done.filter((x) => x !== lesson.id) }))
 
@@ -66,6 +67,7 @@ export function StudentLesson({ courseId, lessonId }: { courseId: string; lesson
               key={lesson.id}
               lesson={lesson}
               color={course.color}
+              number={index + 1}
               t={time}
               setT={setTime}
               autoPlay={startAt > 0}
@@ -104,7 +106,7 @@ export function StudentLesson({ courseId, lessonId }: { courseId: string; lesson
           </div>
 
           {!blocked && <LessonTabs lesson={lesson} time={time} />}
-          {!blocked && lesson.quiz && <QuizCard lesson={lesson} quiz={lesson.quiz} nextTitle={next?.title} />}
+          {!blocked && quiz && <QuizCard lesson={lesson} quiz={quiz} nextTitle={next?.title} />}
 
           {!blocked && (
             <div className="flex justify-between gap-3 border-t pt-4 text-sm">

@@ -38,7 +38,7 @@ export function Outline({ course, current }: { course: Course; current: string }
                       {done ? <Check className="size-3" /> : locked ? <Lock className="size-2.5" /> : null}
                     </span>
                     <span className="flex-1 truncate">{l.title}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{l.minutes}′</span>
+                    <span className={cn("text-xs tabular-nums", l.id === current ? "text-foreground/75" : "text-muted-foreground")}>{l.minutes}′</span>
                   </>
                 )
                 const cls = cn("flex items-center gap-2.5 px-4 py-1.5 text-sm", l.id === current ? "bg-primary/10 font-medium" : !locked && "hover:bg-muted/60", locked && "text-muted-foreground")

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Clock, Play, Send, Users, Video } from "@/components/icons"
+import { ArrowLeft, Clock, Lock, Play, Send, Users, Video } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,6 +10,9 @@ import { uid } from "@/lib/data/learning"
 import { patchLivestream, useLivestreams, whenLabel, type Livestream } from "@/lib/data/livestreams"
 import { cn } from "@/lib/utils"
 import { PingDot } from "@/components/ui/ping-dot"
+import { UnlockDialog } from "@/components/student/unlock-dialog"
+import { useTiers, useViewerTier } from "@/lib/data/access"
+import { tierOpens, unlockTier } from "@/lib/data/livestream-rules"
 
 const card = { boxShadow: "var(--card-shadow)" }
 
@@ -18,6 +21,8 @@ export function LiveList() {
   const { coach, base } = useCoach()
   const streams = useLivestreams(coach)
   const order = { live: 0, scheduled: 1, ended: 2 }
+  const tier = useViewerTier(coach)
+  const tiersOrder = useTiers(coach).map((t) => t.id)
   const list = [...streams].sort((a, b) => order[a.state] - order[b.state] || a.startsAt.localeCompare(b.startsAt))
   return (
     <div className="flex flex-col page-gap">
@@ -32,8 +37,13 @@ export function LiveList() {
               {s.state === "live" ? <PingDot className="size-1.5 bg-red-500" /> : <span className={cn("size-1.5 rounded-full", s.state === "scheduled" ? "bg-amber-500" : "bg-muted-foreground/50")} />}
               {s.state === "live" ? "Live now" : s.state === "scheduled" ? whenLabel(s.startsAt) : "Recording"}
             </span>
-            <span className="font-heading text-lg">{s.title}</span>
+            <span className="font-heading text-lg [overflow-wrap:anywhere]">{s.title}</span>
             {s.description && <span className="line-clamp-2 text-sm text-muted-foreground">{s.description}</span>}
+            {!tierOpens(s.tiers, tier, tiersOrder) && (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="size-3.5" /> Included in {coach.tiers.find((t) => t.id === unlockTier(s.tiers, tiersOrder))?.name ?? "a higher tier"}
+              </span>
+            )}
           </Link>
         ))}
         {list.length === 0 && <p className="text-muted-foreground">No livestreams yet.</p>}
@@ -48,6 +58,9 @@ export function LiveWatch({ id }: { id: string }) {
   const streams = useLivestreams(coach)
   const s = streams.find((x) => x.id === id)
   const [text, setText] = useState("")
+  const [unlock, setUnlock] = useState(false)
+  const tier = useViewerTier(coach)
+  const order = useTiers(coach).map((t) => t.id)
   if (!s)
     return (
       <div className="grid place-items-center gap-3 py-24 text-center">
@@ -57,8 +70,10 @@ export function LiveWatch({ id }: { id: string }) {
         </Button>
       </div>
     )
+  const open = tierOpens(s.tiers, tier, order)
+  const need = coach.tiers.find((t) => t.id === unlockTier(s.tiers, order))
   const send = () => {
-    if (!text.trim()) return
+    if (!text.trim() || !open) return
     patchLivestream(coach, s.id, { chat: [...s.chat, { id: uid("m"), who: "Alex", text: text.trim() }] })
     setText("")
   }
@@ -70,12 +85,24 @@ export function LiveWatch({ id }: { id: string }) {
       </Link>
       <div className="grid gap-1">
         <span className="eyebrow">{coach.coachName}</span>
-        <h1 className="text-3xl leading-tight">{s.title}</h1>
+        <h1 className="text-3xl leading-tight [overflow-wrap:anywhere]">{s.title}</h1>
         {s.description && <p className="max-w-[60ch] text-muted-foreground">{s.description}</p>}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Screen s={s} />
-        {s.state !== "scheduled" && (
+        {open ? (
+          <Screen s={s} />
+        ) : (
+          <div className="grid aspect-video place-items-center rounded-(--radius) bg-card p-6 text-center text-card-foreground" style={card}>
+            <div className="grid justify-items-center gap-3">
+              <Lock className="size-8 text-muted-foreground" />
+              <p className="font-heading text-xl">{s.state === "ended" ? "This recording" : "This livestream"} is part of {need?.name ?? "a higher tier"}</p>
+              <Button variant="outline" onClick={() => setUnlock(true)}>
+                <Lock /> See {need?.name ?? "a higher tier"}
+              </Button>
+            </div>
+          </div>
+        )}
+        {open && s.state !== "scheduled" && (
           <aside className="grid h-80 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--radius) bg-card text-card-foreground lg:h-auto" style={card}>
             <h2 className="px-4 py-3 text-sm font-medium">{s.state === "live" ? "Live chat" : "Chat replay"}</h2>
             <div className="grid content-start gap-2 overflow-y-auto px-4 pb-3">
@@ -97,6 +124,7 @@ export function LiveWatch({ id }: { id: string }) {
           </aside>
         )}
       </div>
+      <UnlockDialog title={s.title} tiers={s.tiers} open={unlock} onOpenChange={setUnlock} />
     </div>
   )
 }
@@ -126,6 +154,8 @@ function Screen({ s }: { s: Livestream }) {
         </>
       ) : s.recording === "ready" ? (
         <span className="absolute right-3 bottom-3 rounded bg-black/60 px-2 py-0.5 text-xs tabular-nums">{s.minutes} min</span>
+      ) : s.recording === "failed" ? (
+        <span className="absolute bottom-3 left-3 text-xs text-white/70">The recording isn&apos;t available right now. Your coach is on it.</span>
       ) : (
         <span className="absolute bottom-3 left-3 text-xs text-white/70">The recording is being made. Check back soon.</span>
       )}

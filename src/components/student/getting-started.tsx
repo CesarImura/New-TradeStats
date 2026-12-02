@@ -38,7 +38,7 @@ export function PreviewAsBanner() {
 
 const TOUR = [
   { id: "courses", title: (w: string) => `${w} are here`, text: "Every lesson, with your progress. Start with the first one; it takes ten minutes." },
-  { id: "calendar", title: (w: string) => `${w}: lives and calls`, text: "Live sessions, Q&A calls and 1:1s in your time zone. Sign up and you get a reminder." },
+  { id: "calendar", title: (w: string) => `${w}: livestreams and calls`, text: "Live sessions, Q&A calls and 1:1s in your time zone. Sign up and you get a reminder." },
   { id: "community", title: (w: string) => `${w}`, text: "Say hi, ask questions, share your trades. The group answers fast." },
 ] as const
 

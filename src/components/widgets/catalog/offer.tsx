@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "@/lib/toast"
 import Link from "next/link"
 import { ArrowRight, ArrowUpRight, BadgeCheck, Check, Minus, Sparkles } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
@@ -240,7 +241,7 @@ function Socials({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-wrap gap-1.5", className)}>
       {COACH_PROFILE.socials.map((s) => (
-        <a key={s} href="#" className={cn("rounded-sm [&_[data-slot=badge]]:transition-colors [&_[data-slot=badge]]:duration-150 [&:hover_[data-slot=badge]]:bg-muted", FX.focus)}>
+        <a key={s} href="#" onClick={(e) => (e.preventDefault(), toast(`${s} opens in a new tab`))} className={cn("rounded-sm [&_[data-slot=badge]]:transition-colors [&_[data-slot=badge]]:duration-150 [&:hover_[data-slot=badge]]:bg-muted", FX.focus)}>
           <Chip tone="neutral">
             {s} <ArrowUpRight className="ml-0.5 size-3" />
           </Chip>
@@ -278,7 +279,7 @@ export function CoachProfile({ variant = "card" }: WidgetProps) {
         </div>
         {detailed && <Socials className="hidden shrink-0 flex-nowrap @2xl:flex" />}
         {more && (
-          <Button size="sm" className="hidden shrink-0 @[18rem]:inline-flex">
+          <Button size="sm" className="hidden shrink-0 @[18rem]:inline-flex" onClick={() => toast("Messages are coming soon")}>
             Message
           </Button>
         )}
@@ -302,7 +303,7 @@ export function CoachProfile({ variant = "card" }: WidgetProps) {
                 “{COACH_PROFILE.bio}”
               </span>
             )}
-            <Button size="sm" className="ml-auto shrink-0">
+            <Button size="sm" className="ml-auto shrink-0" onClick={() => toast("Messages are coming soon")}>
               Message
             </Button>
           </>

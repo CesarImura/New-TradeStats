@@ -53,7 +53,7 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
               </Button>
             ))}
           <Link href="/" className="text-center text-sm text-muted-foreground underline underline-offset-4">
-            Prototype start page
+            Start page
           </Link>
         </div>
       </div>

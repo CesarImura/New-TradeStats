@@ -14,7 +14,7 @@ export function QuickLinks() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-0.5">
           <h2 id="quick-links" className="t-heading-m text-a-text">Check every flow</h2>
-          <p className="t-body-m text-a-text-2">Open any screen of the Admin and the Editor. The Prototype button inside the app has the same list.</p>
+          <p className="t-body-m text-a-text-2">Open any screen of the Admin and the Editor. The Demo button inside the app has the same list.</p>
         </div>
         <div role="radiogroup" aria-label="Community" className="flex flex-wrap gap-0.5 rounded-a-md border border-a-border-subtle bg-a-subtle p-0.5">
           {COACHES.map((c) => (

@@ -1,7 +1,7 @@
 // Canned answers for the AI assistant in the prototype. The real one answers
 // from the coach's own courses, transcripts, documents and rules.
 
-import { AI_FEATURES, AI_KNOWLEDGE } from "./people"
+import { AI_FEATURES, AI_KNOWLEDGE, AI_LIMITS } from "./people"
 
 /** What the coach set up for their AI (ADM-24 to ADM-27). */
 export type AiSetup = {
@@ -15,8 +15,8 @@ export type AiSetup = {
   uploaded: { id: string; name: string; kind: string; items: string }[]
   /** Which features are on. */
   on: Record<string, boolean>
-  /** "Answer questions" per tier: the student chat reads this. 0 means unlimited. */
-  quotas: Record<string, number>
+  /** "Answer questions" per tier: the student chat reads this. 0 means unlimited, null means the tier doesn't get it. */
+  quotas: Record<string, number | null>
   /** The other features, keyed `feature:tier`. null means the tier doesn't get it, 0 unlimited. */
   limits: Record<string, number | null>
   corrections: { q: string; a: string }[]
@@ -35,6 +35,12 @@ export const DEFAULT_AI: AiSetup = {
     { q: "Is 2R enough on NQ?", a: "Say 1.5R minimum for the desk" },
     { q: "Can I hold overnight?", a: "Never for Inner Circle students" },
   ],
+}
+
+/** Questions a day for a paid tier ("Answer questions"): what the coach typed, else the default for its place in the list. null means the tier doesn't get it, 0 unlimited. */
+export function answerQuota(ai: Pick<AiSetup, "quotas">, tierId: string, paidIndex: number): number | null {
+  const own = ai.quotas[tierId]
+  return own === undefined ? (AI_LIMITS.answer[Math.min(Math.max(paidIndex, 0), 2)] ?? null) : own
 }
 
 /** "Ask <name>" for buttons and prompts, without doubling it when the coach already named the assistant "Ask Marco". */

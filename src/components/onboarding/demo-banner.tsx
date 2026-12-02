@@ -27,7 +27,7 @@ export function DemoBanner() {
         <Link href="/signup/name" onClick={() => setAccount({ route: "C" })} className="underline underline-offset-4">
           Start setting up myself
         </Link>
-        <button onClick={() => setAccount({ call: undefined, route: undefined })} aria-label="Leave the demo (prototype reset)" className="text-white/50 hover:text-white">
+        <button onClick={() => setAccount({ call: undefined, route: undefined })} aria-label="Leave the demo" className="text-white/50 hover:text-white">
           <X className="size-4" />
         </button>
       </span>

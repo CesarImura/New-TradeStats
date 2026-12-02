@@ -5,8 +5,8 @@ import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { series } from "@/components/widgets/parts/tokens"
-import { Cover, EDGE_LEFT, EDGE_TOP } from "@/components/widgets/parts/shared"
+import { CourseArt } from "@/components/art/course-art"
+import { EDGE_LEFT, EDGE_TOP } from "@/components/widgets/parts/shared"
 import { useViewerTier } from "@/lib/data/access"
 import type { Course } from "@/lib/data/learning"
 import { UPGRADE } from "@/lib/data/sample"
@@ -18,23 +18,16 @@ export function useStudentTier() {
   return useViewerTier(coach)
 }
 
-/** Course artwork in the brand's series colours. */
-export function CourseCover({ course, className, locked, edge = "top" }: { course: Pick<Course, "color" | "title" | "cover">; className?: string; locked?: boolean; edge?: "top" | "left" }) {
+/** Course artwork: the coach's picture for the format, else the generated cover in the course colour, dark or light with the page. */
+export function CourseCover({ course, className, locked, edge = "top", format = "card" }: { course: Pick<Course, "id" | "color" | "title" | "art" | "cover">; className?: string; locked?: boolean; edge?: "top" | "left"; format?: "card" | "wide" | "poster" | "square" }) {
   return (
-    <div className={cn("relative overflow-hidden", edge === "left" ? EDGE_LEFT : EDGE_TOP, className)}>
-      {course.cover ? (
-        // The picture is cropped to the box: from the left, so a title written on the picture's left is never the part cut away.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={course.cover} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-left" />
-      ) : (
-        <Cover color={series(course.color)} className="absolute inset-0 rounded-none" />
-      )}
+    <CourseArt course={course} format={format} className={cn(edge === "left" ? EDGE_LEFT : EDGE_TOP, className)}>
       {locked && (
         <div className="absolute inset-0 grid place-items-center bg-black/45 text-white backdrop-blur-[1px]">
           <Lock className="size-6" />
         </div>
       )}
-    </div>
+    </CourseArt>
   )
 }
 
@@ -100,7 +93,7 @@ export function UpgradeDialog({ course, open, onOpenChange }: { course: Course |
                 toast("Checkout would open here.", { description: `Upgrade to ${tier?.name ?? "the next tier"} with ${coach.coachName}.` })
               }}
             >
-              Upgrade to {tier?.name ?? "unlock"}
+              Upgrade to {tier?.name ?? "the next tier"}
             </Button>
           </DialogFooter>
         </div>

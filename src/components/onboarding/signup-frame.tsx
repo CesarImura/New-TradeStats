@@ -184,7 +184,7 @@ export function SignupShell({ children }: { children: React.ReactNode }) {
 /** Admin / Logo (the shared brand mark, see components/brand/logo.tsx). */
 function SignupLogo() {
   return (
-    <Link href="/" aria-label="Traderhub" className="flex items-center rounded-a-xs outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus">
+    <Link href="/" aria-label="TradeHub" className="flex items-center rounded-a-xs outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus">
       <Logo />
     </Link>
   )

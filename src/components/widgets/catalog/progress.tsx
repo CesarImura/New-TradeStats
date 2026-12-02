@@ -17,15 +17,15 @@ import { BleedArea, Compare, HeroCard, Rail, type RailItem } from "../parts/layo
 const TRACK = "color-mix(in oklab, var(--foreground) 12%, transparent)"
 const HAIRLINE = "border-[color:color-mix(in_oklab,var(--foreground)_7%,transparent)]"
 
-/** The student's first week: day 2 of 7 (joined Sunday; "today" is Monday). */
+/** The student's first week: day 2 of 7 (joined Tuesday; "today" is Wednesday, the demo clock). */
 const FIRST_WEEK_DAY = 2
 
 function useFirstWeek() {
   const { coach } = useCoach()
   const empty = useEmpty()
   return [
-    { label: `First ${coach.wording.lesson.toLowerCase()}`, hint: "Watch it to the end", time: empty ? "15 min" : "Sun", done: !empty },
-    { label: "Join a live", hint: `${coach.coachName} trades the NY open`, time: "Mon 18:00", done: false },
+    { label: `First ${coach.wording.lesson.toLowerCase()}`, hint: "Watch it to the end", time: empty ? "15 min" : "Tue", done: !empty },
+    { label: "Join a live", hint: `${coach.coachName} trades the NY open`, time: "Thu 18:00", done: false },
     ...(coach.modules.community ? [{ label: "Say hello", hint: "Introduce yourself in the community", time: "1 min", done: false }] : []),
     ...(coach.modules.journal ? [{ label: "Connect broker", hint: "Your trades fill the journal", time: "2 min", done: false }] : []),
   ]
@@ -157,7 +157,7 @@ export function FirstWeek({ variant = "steps" }: WidgetProps) {
           </StepRing>
           <div className="grid min-w-0 gap-0.5">
             <Label>{next ? "Next step" : "All done"}</Label>
-            <span className={cn(TYPE.title, "truncate")}>{next?.label ?? "Welcome in"}</span>
+            <span className={cn(TYPE.title, "truncate")}>{next?.label ?? "Start here"}</span>
           </div>
         </div>
         <Checklist items={items} next={next} />
@@ -333,7 +333,7 @@ export function MyRank({ variant = "trend" }: WidgetProps) {
       { label: "Clean days", a: 8, b: 9.6, aText: "8/10", bText: "9.6/10", better: "higher" as const },
       { label: "Trades journaled", a: 68, b: 96, aText: "68%", bText: "96%", better: "higher" as const },
       { label: "Lessons this week", a: 2, b: 3, aText: "2", bText: "3", better: "higher" as const },
-      { label: "Lives attended", a: 1, b: 2, aText: "1", bText: "2", better: "higher" as const },
+      { label: "Livestreams attended", a: 1, b: 2, aText: "1", bText: "2", better: "higher" as const },
     ]
     return (
       <WCard icon={Trophy} title={coach.wording.ranking} meta={`You vs the top 10% · ${MEMBERS} ${coach.wording.students.toLowerCase()}`} chip={<Chip>{`You #${me.rank}`}</Chip>}>

@@ -46,7 +46,7 @@ export function LauncherCards() {
       </section>
       {hidden.length > 0 && (
         <button onClick={() => setStored("launcher:hidden", HIDDEN)} className={`${mono} flex w-fit items-center gap-1.5 text-a-text-2 hover:text-white`}>
-          <RotateCcw className="size-3.5" /> Restore {hidden.length} deleted demo{hidden.length > 1 ? "s" : ""}
+          Restore {hidden.length} deleted demo{hidden.length > 1 ? "s" : ""} <RotateCcw className="size-3.5" />
         </button>
       )}
     </>

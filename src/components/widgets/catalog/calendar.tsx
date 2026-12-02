@@ -1,9 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { format, isSameDay } from "date-fns"
 import { CalendarDays, CalendarX, Clock, Newspaper, Radio } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
 import { EVENTS, MARKET_SESSIONS, NOW_HOUR, type CalEvent } from "@/lib/data/sample"
+import { NOW, at } from "@/lib/data/schedule"
+import { useLivestreams, type Livestream } from "@/lib/data/livestreams"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { useFrame, useMore } from "../parts/frame"
@@ -16,7 +19,13 @@ import { Axis, Legend, Rule, TickBar, Timeline } from "../parts/visuals"
 import { WidgetEmpty, useEmpty, type WidgetProps } from "../parts/shared"
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-const TODAY_NAME = "Mon"
+const TODAY_NAME = "Wed"
+const TODAY_IDX = 2 // index of Wed in WEEK: the week is derived from the single clock (NOW)
+/** A livestream the coach put on the calendar, as a calendar event (so Home and the week read the same lives as the Livestreams page). */
+const streamEvent = (s: Livestream): CalEvent => {
+  const d = at(s.startsAt)
+  return { id: `stream-${s.id}`, kind: "live", title: s.title, day: format(d, "EEE"), date: format(d, "d MMM"), time: format(d, "HH:mm"), live: s.state === "live", seats: s.joining ? `${s.joining} signed up` : undefined, inMinutes: Math.max(0, Math.round((+d - +NOW) / 60000)) }
+}
 /** An empty tick (same as parts/anatomy.tsx's TRACK). */
 const TRACK = "color-mix(in oklab, var(--foreground) 12%, transparent)"
 const LOSS = "var(--loss)"
@@ -60,7 +69,7 @@ function NothingPlanned({ news }: { news?: boolean }) {
   return news ? (
     <WidgetEmpty icon={CalendarX} title="No market news this week" text="Rate decisions, CPI and NFP show here in your time zone." />
   ) : (
-    <WidgetEmpty icon={CalendarX} title="Nothing planned yet" text={`${coach.coachName}'s lives and calls will appear here.`} />
+    <WidgetEmpty icon={CalendarX} title="Nothing planned yet" text={`${coach.coachName}'s livestreams and calls will appear here.`} />
   )
 }
 
@@ -145,14 +154,21 @@ export function NextLive({ variant = "countdown", props = {} }: WidgetProps) {
   const [remind, setRemind] = useState(false)
   const { emphasis } = useFrame()
   const font = useFigureFont()
-  const sessions = EVENTS.filter((e) => e.kind !== "news")
+  // The next livestream the coach scheduled (Livestreams, "Calendar and Live page") replaces the sample live; with none, the sample stays.
+  const streams = useLivestreams(coach)
+  const upcoming = streams.filter((s) => s.where !== "live" && s.state !== "ended").sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+  const events = upcoming ? [streamEvent(upcoming), ...EVENTS.filter((e) => e.kind !== "live")] : EVENTS
+  const sessions = events.filter((e) => e.kind !== "news")
   const next = sessions.find((e) => e.inMinutes !== undefined) ?? sessions[0]
   const mins = next?.inMinutes ?? 0
   const secs = useTicker(mins * 60 + 12)
   if (empty || !next) return <NothingPlanned />
   const withNews = props.news !== false
-  const items = EVENTS.filter((e) => withNews || e.kind !== "news")
-  const agenda = AGENDA.filter((a) => withNews || a.kind !== "news")
+  const items = events.filter((e) => withNews || e.kind !== "news")
+  // Today's plan: the lives the coach scheduled for today stand in for the sample live (with none stored the sample stays).
+  const todayStreams = streams.filter((x) => x.where !== "live" && x.state !== "ended" && isSameDay(at(x.startsAt), NOW))
+  const plan: AgendaItem[] = streams.length ? [...AGENDA.filter((x) => x.kind !== "live"), ...todayStreams.map((x) => ({ time: format(at(x.startsAt), "HH:mm"), mins: x.planned ?? 90, title: x.title, kind: "live" as const }))].sort((x, y) => x.time.localeCompare(y.time)) : AGENDA
+  const agenda = plan.filter((a) => withNews || a.kind !== "news")
   const meta = `${next.title} · with ${coach.coachName}`
 
   if (variant === "timeline") {
@@ -160,7 +176,7 @@ export function NextLive({ variant = "countdown", props = {} }: WidgetProps) {
     const blocked = agenda.filter((a) => a.noTrade).reduce((s, a) => s + a.mins, 0)
     const free = (DAY_TO - NOW_HOUR) * 60 - coachMins - blocked
     return (
-      <WCard icon={CalendarDays} title="Today" meta={`Mon 10 Nov · ${agenda.length} on your day with ${coach.coachName}`} chip={<Chip>in {short(mins)}</Chip>} bodyClassName={SPLIT}>
+      <WCard icon={CalendarDays} title="Today" meta={`${format(NOW, "EEE d MMM")} · ${agenda.length} on your day with ${coach.coachName}`} chip={<Chip>in {short(mins)}</Chip>} bodyClassName={SPLIT}>
         {/* Wide and short: the day's bar on the left, the agenda beside it. */}
         <div data-main className="flex shrink-0 flex-col justify-center gap-3">
           {detailed && <Num size="md" value={`${agenda.length} events`} delta={`next ${next.time}`} deltaTone="accent" />}
@@ -188,7 +204,7 @@ export function NextLive({ variant = "countdown", props = {} }: WidgetProps) {
       <WCard
         icon={CalendarDays}
         title="This week"
-        meta={`12–14 Nov · ${items.filter((e) => e.kind !== "news").length} sessions with ${coach.coachName}`}
+        meta={`${NOW.getDate() - TODAY_IDX}–${NOW.getDate() - TODAY_IDX + 4} ${format(NOW, "MMM")} · ${items.filter((e) => e.kind !== "news").length} sessions with ${coach.coachName}`}
         chip={<Chip tone="neutral">{items.length} events</Chip>}
       >
         <div className={cn("grid min-h-16 grid-cols-5 gap-1.5", detailed ? "h-24 shrink-0" : "flex-1")} onPointerLeave={() => setHover(undefined)}>
@@ -200,7 +216,7 @@ export function NextLive({ variant = "countdown", props = {} }: WidgetProps) {
                 <div className="flex min-w-0 items-baseline gap-1">
                   <Label className={cn(today && "text-foreground")}>{d}</Label>
                   <span className={cn("text-[0.6875rem] leading-4 tabular-nums", today ? "font-medium" : "text-muted-foreground")} style={{ fontFamily: font }}>
-                    {12 + di}
+                    {NOW.getDate() - TODAY_IDX + di}
                   </span>
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col gap-[2px]">
@@ -323,7 +339,7 @@ export function NextLive({ variant = "countdown", props = {} }: WidgetProps) {
       meta={meta}
       chip={next.seats ? <Chip>{next.seats}</Chip> : undefined}
       footnote={more ? (remind ? "We'll remind you 15 min before" : `${KIND_LABEL[next.kind]} · ${LENGTH[next.kind]} min`) : undefined}
-      action={more ? { label: remind ? "Reminder on" : "Remind me", onClick: () => setRemind((r) => !r) } : undefined}
+      action={more ? (upcoming && next.id === `stream-${upcoming.id}` ? { label: next.live ? "Watch now" : "Open the live page", href: `live/${upcoming.id}` } : { label: remind ? "Reminder on" : "Remind me", onClick: () => setRemind((r) => !r) }) : undefined}
       // Wide and short: the countdown and the day on the left, the agenda beside them.
       bodyClassName={SPLIT}
     >
@@ -559,7 +575,7 @@ export function EconNews({ variant = "next" }: WidgetProps) {
   if (variant === "timeline") {
     const days = WEEK.filter((d) => news.some((e) => e.day === d))
     const shown = more ? news : news.filter((e) => e.impact === "high")
-    const rail: RailItem[] = [{ now: "Mon" }]
+    const rail: RailItem[] = [{ now: TODAY_NAME }]
     for (const d of days) {
       const evs = shown.filter((e) => e.day === d)
       if (!evs.length) continue

@@ -80,27 +80,27 @@ const GOLD_PERKS = ["Direct line to your coach", "Monthly strategy review", "Pri
 const plansOf = (price: number, ns: number[]) => ns.map((n) => equalPlan(price, n))
 
 export const OFFERS: Offer[] = [
-  { id: "silver", name: "Coaching Silver", price: 2400, tierId: "desk", plans: plansOf(2400, [1, 2, 4, 6]), perks: ["Two coaching calls a month", "Journal feedback every week"], replaceSubscription: true, lockEmail: true, notifyOpen: true, senderPrice: false, sold: 3, paying: 1 },
+  { id: "silver", name: "Coaching Silver", price: 2400, tierId: "desk", plans: plansOf(2400, [1, 2, 4, 6]), perks: ["Two coaching calls a month", "Journal feedback · Soon"], replaceSubscription: true, lockEmail: true, notifyOpen: true, senderPrice: false, sold: 3, paying: 1 },
   { id: "gold", name: "Coaching Gold", price: 6000, tierId: "vip", plans: [equalPlan(6000, 1), equalPlan(6000, 4), depositPlan(3000, 6000, 3)], perks: GOLD_PERKS, replaceSubscription: true, lockEmail: true, notifyOpen: true, senderPrice: true, sold: 5, paying: 3 },
   { id: "platinum", name: "Coaching Platinum", price: 9600, tierId: "vip", plans: plansOf(9600, [1, 2, 4, 6]), perks: ["Weekly 1:1 call", "Personal trading plan", "Direct line to your coach"], replaceSubscription: true, lockEmail: true, notifyOpen: true, senderPrice: true, sold: 2, paying: 2 },
 ]
 
 /** Sample links: one of each status, as in the Figma sample. */
 export const LINKS: OfferLink[] = [
-  { id: "gold-mb4x7k", offerId: "gold", plan: equalPlan(6000, 4), price: 6000, email: "marco.bellini@example.com", name: "Marco Bellini", sender: "Ana", sentAt: "2025-11-12T10:11", expires: "2025-11-19", openedAt: "2025-11-12T10:14", paidAt: "2025-11-12T10:20" },
+  { id: "gold-mb4x7k", offerId: "gold", plan: equalPlan(6000, 4), price: 6000, email: "marco.bellini@example.com", name: "Marco Bellini", sender: "Ana", sentAt: "2025-11-02T10:11", expires: "2025-11-09", openedAt: "2025-11-02T10:14", paidAt: "2025-11-02T10:20", failed: true },
   { id: "silver-sl2q9p", offerId: "silver", plan: equalPlan(2400, 1), price: 2400, email: "sofia.laurent@example.com", name: "Sofia Laurent", sender: "Ana", sentAt: "2025-11-12T09:23", expires: "2025-11-19", openedAt: "2025-11-12T09:40" },
   { id: "plat-do8m3c", offerId: "platinum", plan: equalPlan(9600, 6), price: 9600, email: "daniel.okoye@example.com", name: "Daniel Okoye", sender: "Kairo", sentAt: "2025-11-11T16:02", expires: "2025-11-18" },
   { id: "gold-el5w1z", offerId: "gold", plan: depositPlan(3000, 6000, 3), price: 6000, email: "eva.lindqvist@example.com", name: "Eva Lindqvist", sender: "Ana", sentAt: "2025-11-03T11:30", expires: "2025-11-10", openedAt: "2025-11-03T12:05" },
   { id: "silver-pn6r2d", offerId: "silver", plan: equalPlan(2400, 2), price: 2400, email: "priya.nair@example.com", name: "Priya Nair", sender: "Kairo", sentAt: "2025-11-06T14:10", expires: "2025-11-13", openedAt: "2025-11-06T14:30", paidAt: "2025-11-06T15:02", failed: true },
-  { id: "gold-to9h4v", offerId: "gold", plan: depositPlan(3000, 6000, 3), price: 6000, email: "tom.okafor@example.com", name: "Tom Okafor", sender: "Ana", sentAt: "2025-11-05T09:00", expires: "2025-11-12", openedAt: "2025-11-05T09:20", paidAt: "2025-11-05T09:41" },
+  { id: "gold-oh9h4v", offerId: "gold", plan: depositPlan(3000, 6000, 3), price: 6000, email: "omar.haddad@example.com", name: "Omar Haddad", sender: "Ana", sentAt: "2025-11-04T09:00", expires: "2025-11-11", openedAt: "2025-11-04T09:20" },
   { id: "silver-li3n8b", offerId: "silver", plan: equalPlan(2400, 4), price: 2400, email: "lena.ito@gmail.com", name: "Lena Ito", sender: "Ana", sentAt: "2025-11-04T10:00", expires: "2025-11-11", openedAt: "2025-11-04T10:12", paidAt: "2025-11-04T10:30" },
-  { id: "plat-am2k6r", offerId: "platinum", plan: equalPlan(9600, 6), price: 9600, email: "alex.m@fastmail.com", name: "Alex Moreau", sender: "Kairo", sentAt: "2025-11-03T15:00", expires: "2025-11-10", openedAt: "2025-11-03T15:20", paidAt: "2025-11-03T16:05" },
+  { id: "plat-hb2k6r", offerId: "platinum", plan: equalPlan(9600, 6), price: 9600, email: "hanna.berg@fastmail.com", name: "Hanna Berg", sender: "Kairo", sentAt: "2025-11-03T15:00", expires: "2025-11-10", openedAt: "2025-11-03T15:20", paidAt: "2025-11-03T16:05" },
   { id: "gold-ms7p4w", offerId: "gold", plan: equalPlan(6000, 4), price: 6000, email: "mia.s@proton.me", name: "Mia Sørensen", sender: "Ana", sentAt: "2025-11-02T09:30", expires: "2025-11-09", openedAt: "2025-11-02T09:41", paidAt: "2025-11-02T10:00" },
   { id: "plat-jp9d3x", offerId: "platinum", plan: equalPlan(9600, 4), price: 9600, email: "jonas@pereira.pt", name: "Jonas Pereira", sender: "Kairo", sentAt: "2025-11-02T08:10", expires: "2025-11-09", openedAt: "2025-11-02T08:15", paidAt: "2025-11-02T08:40" },
   { id: "silver-tb5v2m", offerId: "silver", plan: equalPlan(2400, 1), price: 2400, email: "tom.becker@web.de", name: "Tom Becker", sender: "Ana", sentAt: "2025-11-10T14:00", expires: "2025-11-17", openedAt: "2025-11-10T14:30" },
   { id: "gold-sk8c1q", offerId: "gold", plan: depositPlan(3000, 6000, 3), price: 6000, email: "sara.k@wp.pl", name: "Sara Kowalski", sender: "Kairo", sentAt: "2025-11-09T11:00", expires: "2025-11-16", openedAt: "2025-11-09T11:45" },
   { id: "silver-mk4h9j", offerId: "silver", plan: equalPlan(2400, 2), price: 2400, email: "mk@koski.fi", name: "Mikael Koski", sender: "Ana", sentAt: "2025-11-12T08:00", expires: "2025-11-19" },
-  { id: "gold-jw6t2n", offerId: "gold", plan: equalPlan(6000, 4), price: 6000, email: "jonas@beckerfx.de", name: "Jonas Weber", sender: "Kairo", sentAt: "2025-10-28T10:00", expires: "2025-11-04", openedAt: "2025-10-28T10:20" },
+  { id: "gold-jw6t2n", offerId: "gold", plan: equalPlan(6000, 4), price: 6000, email: "jonas@beckerfx.de", name: "Jonas Weber", sender: "Kairo", sentAt: "2025-10-28T10:00", expires: "2025-11-04", openedAt: "2025-10-28T10:20", paidAt: "2025-10-29T09:15" },
 ]
 
 /** The tier an offer opens: its own, or (a community that has no such tier, as with the samples) the most expensive paid one. */

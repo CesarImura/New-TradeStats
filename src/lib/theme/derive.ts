@@ -102,7 +102,9 @@ function surfaces(t: CoachTheme, p0: Palette) {
   const hair = toward(card, p.foreground, (c) => contrast(c, card) >= step.line)
   const track = toward(panel, p.foreground, (c) => contrast(c, panel) >= step.line)
   const muted = flat(p.mutedForeground, card)
-  if (muted && [panel, card, p.background].some((s) => contrast(p.mutedForeground, s, card) < 4.5)) p.mutedForeground = readableOn(muted, [panel, card, p.background], 4.5)
+  // Secondary text also sits on the muted surface (tab lists, count dots, badges): measured 24/11 at 4.2:1 on Atelier light without it.
+  const surfaces = [panel, card, p.background, ...(hex(p.muted) ? [p.muted] : [])]
+  if (muted && surfaces.some((s) => contrast(p.mutedForeground, s, card) < 4.5)) p.mutedForeground = readableOn(muted, surfaces, 4.5)
   const invBg = p.foreground
   const invFg = card
   return { palette: p, extra: { panel, track, hair, invBg, invFg, invAccent: readableOn(t.primary, [invBg], 3) } }

@@ -21,7 +21,7 @@ export function Placeholder({ area, section }: { area: "student" | "admin"; sect
       <div className="grid min-h-72 place-items-center rounded-(--radius) border border-dashed p-8 text-center">
         <div className="flex max-w-sm flex-col items-center gap-3">
           <Construction className="size-8 text-muted-foreground" />
-          <p className="font-medium">Not built in the prototype yet</p>
+          <p className="font-medium">Coming soon</p>
           {screens && <p className="text-sm text-muted-foreground">Screens from the platform map: {screens}</p>}
         </div>
       </div>

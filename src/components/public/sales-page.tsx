@@ -15,6 +15,7 @@ import { allLessons, studentCourses, useCatalog } from "@/lib/data/learning"
 import { useSalesPage, type Block } from "@/lib/data/sales-page"
 import { cn } from "@/lib/utils"
 import { PingDot } from "@/components/ui/ping-dot"
+import { TODAY_ISO } from "@/lib/clock"
 
 const wrap = "mx-auto w-full max-w-[1180px] px-4 sm:px-6"
 
@@ -201,9 +202,9 @@ function Week({ block }: { block: Block }) {
   const items = [
     coach.modules.calendar && { icon: CalendarDays, title: "Live sessions", text: "Trade the open together every morning, plus a weekly Q&A." },
     coach.modules.courses && { icon: PlayCircle, title: `Short ${coach.wording.lesson.toLowerCase()}s`, text: "Ten to twenty minutes each, watch when it suits you." },
-    coach.modules.journal && { icon: NotebookPen, title: "Trade reviews", text: "Log a trade, ask for a review, get feedback on your own chart." },
+    coach.modules.journal && { icon: NotebookPen, title: "Trade reviews · Soon", text: "Log a trade, ask for a review, get feedback on your own chart." },
     coach.modules.community && { icon: MessagesSquare, title: coach.wording.community, text: "A group that answers within minutes, with its own channels." },
-    coach.modules.ai && { icon: Sparkles, title: coach.wording.ai, text: "Questions answered from the course, any time of day." },
+    coach.modules.ai && { icon: Sparkles, title: `${coach.wording.ai} · Soon`, text: "Questions answered from the course, with a daily allowance per tier." },
   ].filter(Boolean) as { icon: typeof CalendarDays; title: string; text: string }[]
   return (
     <div className={wrap}>
@@ -281,7 +282,7 @@ function PriceCard({ tier, yearly, href }: { tier: TierInfo; yearly: boolean; hr
 function Groups({ block }: { block: Block }) {
   const { coach, base } = useCoach()
   const tiers = useTiers(coach)
-  const groups = useGroups(coach).filter((g) => g.end >= "2025-11-12")
+  const groups = useGroups(coach).filter((g) => g.end >= TODAY_ISO)
   if (groups.length === 0) return null
   return (
     <div className={wrap}>
@@ -289,7 +290,7 @@ function Groups({ block }: { block: Block }) {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {groups.map((g) => {
           const full = isFull(g)
-          const started = g.start <= "2025-11-12"
+          const started = g.start <= TODAY_ISO
           const tier = tiers.find((t) => g.tiers.includes(t.id) && !t.hidden) ?? tiers.find((t) => g.tiers.includes(t.id))
           return (
             <article key={g.id} className="grid gap-4 rounded-(--radius) bg-card p-5 text-card-foreground" style={{ boxShadow: "var(--card-shadow)" }}>

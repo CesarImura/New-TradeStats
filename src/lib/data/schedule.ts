@@ -3,18 +3,21 @@
 import { addDays, addMinutes, addWeeks, differenceInCalendarDays, isBefore, startOfDay } from "date-fns"
 import type { Coach } from "./coaches"
 import { DEMO_STUDENT } from "./sample"
+import { NOW, TODAY_ISO } from "@/lib/clock"
 import { setStored, useStored } from "@/lib/prototype-store"
 import { isSetupSlug } from "./communities"
 import { useEmptyIfSetup } from "./use-communities"
+import { usableWindows } from "./schedule-rules"
 
 /**
  * Calendar: what the coach schedules (ADM-19 to ADM-22) and what students see
  * and book (STU-06 to STU-09, STU-27). One schedule per community, stored in
  * the browser; student bookings land in it, so the coach sees them too.
- * "Now" is Wednesday 12 November 2025, 10:23, in the student's time zone (CET).
+ * "Now" is the demo clock (lib/clock.ts): Wednesday 12 November 2025, 10:23.
  */
 
-export const NOW = new Date(2025, 10, 12, 10, 23)
+/** The clock lives in lib/clock.ts; the calendar and the screens that read it keep importing it from here. */
+export { NOW, TODAY_ISO }
 
 export type EventKind = "live" | "call" | "workshop"
 export type Impact = "high" | "medium" | "low"
@@ -37,6 +40,8 @@ export type CalEvent = {
   price?: string
   reminders: string[]
   host: string
+  /** Days ("2025-11-13") of a weekly event that were cancelled one by one. */
+  skip?: string[]
 }
 
 export type NewsItem = {
@@ -65,7 +70,8 @@ export type Availability = {
   perMonth: Record<string, number>
 }
 
-export type Booking = { id: string; start: string; minutes: number; student: string; initials: string; question?: string }
+/** `note` is the coach's private note about the student, saved from the call's drawer. */
+export type Booking = { id: string; start: string; minutes: number; student: string; initials: string; question?: string; note?: string }
 
 export type Schedule = { events: CalEvent[]; news: NewsItem[]; availability: Availability; bookings: Booking[] }
 
@@ -168,6 +174,8 @@ export type Item = {
   event?: CalEvent
   news?: NewsItem
   booking?: Booking
+  /** A livestream from Livestreams that is on the calendar (`where` is "both"). */
+  stream?: { id: string; state: "scheduled" | "live" | "ended" }
 }
 
 /** Every occurrence of the events between two dates (weekly ones repeat). */
@@ -180,7 +188,7 @@ export function occurrences(events: CalEvent[], from: Date, to: Date): Item[] {
       s = addWeeks(s, skip)
     }
     while (s < to) {
-      if (s >= startOfDay(from)) out.push({ key: `${e.id}@${dayKey(s)}`, kind: e.kind, title: e.title, start: s, end: addMinutes(s, e.minutes), event: e })
+      if (s >= startOfDay(from) && !e.skip?.includes(dayKey(s))) out.push({ key: `${e.id}@${dayKey(s)}`, kind: e.kind, title: e.title, start: s, end: addMinutes(s, e.minutes), event: e })
       if (e.repeat !== "weekly") break
       s = addWeeks(s, 1)
     }
@@ -214,7 +222,7 @@ export function freeSlots(s: Schedule, days = 14) {
     const day = startOfDay(addDays(NOW, d))
     const wd = ((day.getDay() + 6) % 7) + 1
     const times: Date[] = []
-    for (const w of week[wd] ?? []) {
+    for (const w of usableWindows(week[wd] ?? [])) {
       for (let m = toMin(w.from); m + length <= toMin(w.to); m += length + buffer) {
         const t = addMinutes(day, m)
         const end = addMinutes(t, length)
@@ -230,7 +238,7 @@ export function freeSlots(s: Schedule, days = 14) {
 
 export const KIND_LABEL: Record<ItemKind, string> = { live: "Live", call: "Call", workshop: "Workshop", news: "News", "one-on-one": "1:1" }
 
-/** 1:1 calls the student has booked this month (October). */
+/** 1:1 calls the student has booked this month (the month of the demo clock). */
 export const callsThisMonth = (s: Schedule, student: string) => s.bookings.filter((b) => b.student === student && at(b.start).getMonth() === NOW.getMonth()).length
 
 export const studentName = `${DEMO_STUDENT.first} ${DEMO_STUDENT.last}`

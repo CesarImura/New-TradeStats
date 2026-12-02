@@ -5,7 +5,7 @@ import { QuickLinks } from "@/components/prototype/quick-links"
 
 const mono = "t-caption"
 
-/** Prototype launcher, in our own look (Traderhub logo, components/brand/logo.tsx). */
+/** Prototype launcher, in our own look (TradeHub logo, components/brand/logo.tsx). */
 export default function Launcher() {
   return (
     <main className="ts-ui min-h-svh bg-a-page text-a-text t-body-m">
@@ -13,14 +13,14 @@ export default function Launcher() {
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Logo />
-            <span className={`${mono} text-a-text-2`}>Coach platform · Prototype</span>
+            <span className={`${mono} text-a-text-2`}>Coach platform · Demo</span>
           </div>
           <h1 className="t-title-l">
             One platform, every coach&apos;s own.
           </h1>
           <p className="max-w-[72ch] text-a-text-2">
             Four demo communities from three coaches, on three starting templates. Same pages and components underneath; the coach&apos;s
-            settings decide everything you see. Open a student platform or its admin area, then use the Prototype
+            settings decide everything you see. Open a student platform or its admin area, then use the Demo
             button to switch template, navigation and mode.
           </p>
         </header>

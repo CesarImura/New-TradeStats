@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowRight, Check, Clock, Loader2, Mail, PlayCircle, Wrench } from "@/components/icons"
@@ -11,24 +11,45 @@ import { Label } from "@/components/ui/label"
 import { fmtDate, saveGroups, useGroups, useTiers } from "@/lib/data/access"
 import { LEGAL } from "@/lib/data/people"
 import { usePurchase } from "@/lib/data/sales-page"
+import { useAccount } from "@/lib/data/use-communities"
 import { resetAsNewStudent, useOnboardingSettings } from "@/lib/data/student-start"
-import { useStored } from "@/lib/prototype-store"
+import { setStored, useStored } from "@/lib/prototype-store"
+import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { FocusCard } from "./public-shell"
+import { TODAY_ISO } from "@/lib/clock"
 
 // ---------- shared bits
 
-/** The line under the code boxes: the prototype takes any six digits; a spinner while the code is being checked. */
+/** The line under the code boxes: a spinner while the code is being checked. Any six digits pass (said in the demo panel). */
 function CodeHint({ busy }: { busy?: boolean }) {
-  return <span className="text-center text-xs text-muted-foreground">{busy ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Prototype: any six digits work."}</span>
+  return busy ? <Loader2 role="status" aria-label="Checking the code" className="mx-auto size-4 animate-spin text-muted-foreground" /> : null
 }
 
-/** Six boxes for the e-mail code. Prototype: any six digits work. */
+/** Codes that show a state in the demo: 000000 doesn't match, 111111 has expired. Any other six digits work (said in the demo panel). */
+const CODE_WRONG = "000000"
+const CODE_EXPIRED = "111111"
+const RESEND_SECONDS = 30
+const EMPTY_CODE = ["", "", "", "", "", ""]
+
+/** Six boxes for the e-mail code, the error under them and "Send a new code" with a wait. Figma Join 01, 02: code step. */
 function CodeInput({ onDone }: { onDone: () => void }) {
-  const [digits, setDigits] = useState(["", "", "", "", "", ""])
+  const [digits, setDigits] = useState(EMPTY_CODE)
+  const [problem, setProblem] = useState<"wrong" | "expired" | null>(null)
+  const [wait, setWait] = useState(0)
   const refs = useRef<(HTMLInputElement | null)[]>([])
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
+  const restart = () => {
+    setDigits(EMPTY_CODE)
+    refs.current[0]?.focus()
+  }
   const set = (i: number, v: string) => {
     const chars = v.replace(/\D/g, "").split("")
+    setProblem(null)
     if (chars.length === 0) {
       setDigits((d) => d.map((x, j) => (j === i ? "" : x)))
       return
@@ -38,25 +59,49 @@ function CodeInput({ onDone }: { onDone: () => void }) {
     setDigits(next)
     const at = Math.min(5, i + chars.length)
     refs.current[at]?.focus()
-    if (next.every(Boolean)) onDone()
+    if (!next.every(Boolean)) return
+    const code = next.join("")
+    if (code === CODE_WRONG || code === CODE_EXPIRED) {
+      setProblem(code === CODE_WRONG ? "wrong" : "expired")
+      restart()
+      return
+    }
+    onDone()
+  }
+  const resend = () => {
+    setProblem(null)
+    setWait(RESEND_SECONDS)
+    restart()
+    toast.success("New code sent. Check your inbox.")
   }
   return (
-    <div className="flex justify-center gap-2" role="group" aria-label="Six-digit code">
-      {digits.map((d, i) => (
-        <Input
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el
-          }}
-          value={d}
-          inputMode="numeric"
-          autoComplete={i === 0 ? "one-time-code" : "off"}
-          aria-label={`Digit ${i + 1}`}
-          onChange={(e) => set(i, e.target.value)}
-          onKeyDown={(e) => e.key === "Backspace" && !d && i > 0 && refs.current[i - 1]?.focus()}
-          className="h-12 w-11 text-center font-heading text-xl tabular-nums"
-        />
-      ))}
+    <div className="grid gap-3">
+      <div className="flex justify-center gap-1.5 sm:gap-2" role="group" aria-label="Six-digit code">
+        {digits.map((d, i) => (
+          <Input
+            key={i}
+            ref={(el) => {
+              refs.current[i] = el
+            }}
+            value={d}
+            inputMode="numeric"
+            autoComplete={i === 0 ? "one-time-code" : "off"}
+            aria-label={`Digit ${i + 1}`}
+            aria-invalid={problem ? true : undefined}
+            onChange={(e) => set(i, e.target.value)}
+            onKeyDown={(e) => e.key === "Backspace" && !d && i > 0 && refs.current[i - 1]?.focus()}
+            className="h-12 w-11 min-w-0 shrink text-center font-heading text-xl tabular-nums"
+          />
+        ))}
+      </div>
+      {problem && (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {problem === "wrong" ? "That code doesn't match. Check your e-mail and try again." : "That code expired. Send a new one to continue."}
+        </p>
+      )}
+      <Button type="button" variant="ghost" size="sm" disabled={wait > 0} onClick={resend} className="mx-auto">
+        {wait > 0 ? `Send a new code in ${wait} s` : "Send a new code"}
+      </Button>
     </div>
   )
 }
@@ -87,8 +132,8 @@ function Title({ eyebrow, title, text }: { eyebrow?: string; title: string; text
   return (
     <div className="mb-6 grid gap-1.5 text-center">
       {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-      <h1 className="text-2xl leading-tight">{title}</h1>
-      {text && <p className="text-sm text-muted-foreground">{text}</p>}
+      <h1 className="text-2xl leading-tight [overflow-wrap:anywhere]">{title}</h1>
+      {text && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{text}</p>}
     </div>
   )
 }
@@ -123,7 +168,6 @@ export function ConfirmAccount() {
         <CodeHint busy={busy} />
         <Or />
         <DiscordButton onClick={done} />
-        <p className="text-center text-xs text-muted-foreground">No code? Check your spam folder or wait a minute, then send it again.</p>
       </div>
     </FocusCard>
   )
@@ -158,7 +202,7 @@ export function ThankYou() {
         )}
         {group && (
           <li className="flex gap-2">
-            <Check className="mt-0.5 size-4 shrink-0 text-primary" /> {group.name} {group.start <= "2025-11-12" ? "is running; you can catch up at your pace." : `starts on ${fmtDate(group.start)}.`}
+            <Check className="mt-0.5 size-4 shrink-0 text-primary" /> {group.name} {group.start <= TODAY_ISO ? "is running; you can catch up at your pace." : `starts on ${fmtDate(group.start)}.`}
           </li>
         )}
         <li className="flex gap-2">
@@ -296,6 +340,8 @@ export function JoinFree({ invite }: { invite?: boolean }) {
     resetAsNewStudent(coach.slug)
     router.push(`${base}/start`)
   }
+  // Demo: the invitation link with ?invite=expired shows what a student sees after the link has run out.
+  if (invite && params.get("invite") === "expired") return <Unavailable reason="expired" />
   return (
     <FocusCard>
       <Title
@@ -357,6 +403,8 @@ export function WaitingList() {
   const group = groups.find((g) => g.id === asked) ?? groups.find((g) => g.members >= g.seats)
   const [email, setEmail] = useState("")
   const [done, setDone] = useState(false)
+  const [dupe, setDupe] = useState(false)
+  const listed = useStored<string[]>(`${coach.slug}:waitlist`, NO_EMAILS)
   if (!group) return <Unavailable reason="missing" />
   return (
     <FocusCard>
@@ -378,11 +426,19 @@ export function WaitingList() {
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault()
+            const key = `${group.id}:${email.trim().toLowerCase()}`
+            if (listed.includes(key)) return setDupe(true)
+            setStored<string[]>(`${coach.slug}:waitlist`, (l) => [...l, key], NO_EMAILS)
             saveGroups(coach, (list) => list.map((g) => (g.id === group.id ? { ...g, waiting: g.waiting + 1 } : g)))
             setDone(true)
           }}
         >
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="E-mail" />
+          <Input type="email" value={email} onChange={(e) => (setEmail(e.target.value), setDupe(false))} placeholder="you@example.com" aria-label="E-mail" aria-invalid={dupe ? true : undefined} />
+          {dupe && (
+            <p role="alert" className="text-sm text-destructive">
+              That e-mail is already on the list for {group.name}. We&apos;ll write to you when a seat opens.
+            </p>
+          )}
           <Button size="lg" type="submit" disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}>
             Put me on the list
           </Button>
@@ -401,11 +457,36 @@ export function WaitingList() {
 
 // ---------- PUB-11 legal pages
 
+export type LegalImprint = { name: string; address: string; email: string; vat?: string }
+
+/** Our starting texts, filled in with the platform's name: the site shows them until the coach saves their own (Settings → Legal pages). */
+export const LEGAL_TEMPLATE: Record<"privacy" | "terms" | "risk", (name: string) => string> = {
+  privacy: (n) => `${n} runs this platform. We collect your name, e-mail and payment details only to give you access to your courses and to bill you. We never sell your data. You can ask us to delete it at any time.`,
+  terms: (n) => `These terms apply to every membership of ${n}. Your membership renews each period until you cancel. You can cancel at any time in your account; your access stays until the end of the period you paid for. Courses and materials are for your own use only.`,
+  risk: (n) => `Trading futures, forex and CFDs carries a high level of risk. ${n} offers education only, not investment advice. Past results do not guarantee future results.`,
+}
+
+/** The sample imprint, the same on the site and in the drawer: the account's e-mail, or an example one without an account. */
+export const exampleImprint = (coach: { org: string; slug: string }, accountEmail?: string) => ({ name: `${coach.org} GmbH`, address: "Bahnhofstrasse 1, 8001 Zürich, Switzerland", email: accountEmail || `hello@${coach.slug}.example` })
+
+/** The demo's today as the legal pages write it: "12 November 2025". */
+export const legalToday = () => new Date(`${TODAY_ISO}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+
 export function LegalPage({ doc }: { doc: string }) {
   const { coach, base } = useCoach()
-  const texts = useStored<Record<string, string>>(`${coach.slug}:legal`, NO_TEXTS)
+  const texts = useStored<Record<string, string>>(`${coach.slug}:legal-v2`, NO_TEXTS)
+  const imprint = useStored<LegalImprint | null>(`${coach.slug}:legal-imprint`, null)
+  const dates = useStored<Record<string, string>>(`${coach.slug}:legal-dates`, NO_TEXTS)
+  const account = useAccount()
   const page = LEGAL.find((l) => l.id === doc)
   if (!page) return <Unavailable reason="missing" />
+  const shown: LegalImprint = imprint?.name ? imprint : exampleImprint(coach, account?.email)
+  const text =
+    page.id === "imprint"
+      ? [shown.name, shown.address, shown.email, shown.vat && `VAT ID: ${shown.vat}`].filter(Boolean).join("\n")
+      : (texts[doc] ?? LEGAL_TEMPLATE[page.id as keyof typeof LEGAL_TEMPLATE](coach.name))
+  // "Today" is what an earlier save stored before the date was written out.
+  const updated = dates[doc] === "Today" ? legalToday() : (dates[doc] ?? "1 October 2025")
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-12 sm:px-6">
       <nav className="flex flex-wrap gap-2">
@@ -416,20 +497,22 @@ export function LegalPage({ doc }: { doc: string }) {
         ))}
       </nav>
       <h1 className="text-3xl">{page.name}</h1>
-      <div className="text-[0.875rem] leading-relaxed whitespace-pre-line text-muted-foreground">{(texts[doc] ?? page.text).replace(/Northline Trading/g, coach.org)}</div>
-      <span className="text-xs text-muted-foreground">Last updated 1 October 2025</span>
+      <div className="text-[0.875rem] leading-relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{text}</div>
+      <span className="text-xs text-muted-foreground">Last updated {updated}</span>
     </div>
   )
 }
 const NO_TEXTS: Record<string, string> = {}
+const NO_EMAILS: string[] = []
 
 // ---------- PUB-12 platform unavailable
 
-export function Unavailable({ reason = "unpublished" }: { reason?: "unpublished" | "suspended" | "missing" }) {
+export function Unavailable({ reason = "unpublished" }: { reason?: "unpublished" | "suspended" | "missing" | "expired" }) {
   const { coach, base } = useCoach()
   const copy = {
     unpublished: { title: "Opening soon", text: `${coach.name} is getting ready. Leave your e-mail and you hear when it opens.` },
     suspended: { title: "Back shortly", text: `${coach.name} is paused for maintenance. Your account and progress are safe.` },
+    expired: { title: "This invitation expired", text: `Ask ${coach.coachName} to send you a new one.` },
     missing: { title: "This page doesn't exist", text: "The link may be old, or the page was moved." },
   }[reason]
   return (

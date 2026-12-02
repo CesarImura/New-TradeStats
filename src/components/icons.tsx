@@ -135,6 +135,9 @@ import {
   UserAdmin as CUserAdmin,
   Warning as CWarning,
   WarningAlt as CWarningAlt,
+  WarningAltFilled as CWarningAltFilled,
+  WarningFilled as CWarningFilled,
+  CheckmarkFilled as CCheckmarkFilled,
   SettingsAdjust as CSettingsAdjust,
   ChartColumn as CChartColumn,
   Home as CHome,
@@ -207,6 +210,11 @@ export const ChevronRightIcon = ChevronRight
 export const ChevronUpIcon = i(CChevronUp, "ChevronUp")
 export const ChevronsUpDown = i(CChevronSort, "ChevronsUpDown")
 export const CircleAlert = i(CWarningAlt, "CircleAlert")
+// Carbon names the glyphs the other way round from Lucide: Warning is the circle, WarningAlt the triangle. These are named for what they draw (Figma: Warning--alt, Warning--alt--filled, Warning--filled, Checkmark--filled).
+export const TriangleWarning = i(CWarningAlt, "TriangleWarning")
+export const TriangleWarningFilled = i(CWarningAltFilled, "TriangleWarningFilled")
+export const CircleWarningFilled = i(CWarningFilled, "CircleWarningFilled")
+export const CircleCheckFilled = i(CCheckmarkFilled, "CircleCheckFilled")
 export const CircleCheckIcon = i(CCheckmarkOutline, "CircleCheck")
 export const CircleDashed = i(CCircleDash, "CircleDashed")
 export const CircleHelp = i(CHelp, "CircleHelp")

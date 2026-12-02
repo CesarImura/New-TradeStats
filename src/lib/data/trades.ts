@@ -1,4 +1,4 @@
-// Journal trades and chart data. The prototype's "today" is Monday 10 November 2025, 09:00.
+// Journal trades and chart data. The prototype's "today" is Wednesday 12 November 2025 (the calendar's clock); the trades and ideas are dated before it.
 
 export type Side = "long" | "short"
 export type Review = "none" | "waiting" | "answered"
@@ -128,7 +128,6 @@ export type ChartSettings = {
   interval: string
   style: "candles" | "bars" | "line"
   indicators: string[]
-  tiers: string[] // empty = every tier
 }
 
 export const INTERVALS = [
@@ -160,7 +159,6 @@ export const DEFAULT_CHARTS: ChartSettings = {
   interval: "5",
   style: "candles",
   indicators: ["VWAP@tv-basicstudies", "Volume@tv-basicstudies"],
-  tiers: [],
 }
 
 /** A chart the coach shares: a TradingView chart of the symbol, their levels and note, and optionally a link to their own TradingView layout or idea. */

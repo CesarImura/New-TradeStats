@@ -36,7 +36,7 @@ export function UnlockDialog({ title, tiers, open, onOpenChange }: { title?: str
               toast("Checkout would open here.", { description: `Upgrade to ${tier?.name ?? "the next tier"} with ${coach.coachName}.` })
             }}
           >
-            Upgrade to {tier?.name ?? "unlock"}
+            Upgrade to {tier?.name ?? "the next tier"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation"
 import { useCoach } from "@/components/coach/coach-provider"
+import { Placeholder } from "@/components/prototype/placeholder"
 import { PageRenderer } from "@/components/widgets/page-renderer"
 import { heightOf } from "@/components/widgets/registry"
 import { DataModeProvider, dataModeOf } from "@/components/widgets/parts/shared"
@@ -16,6 +17,8 @@ export function WidgetPage({ page }: { page: PageId }) {
   const tier = useViewerTier(coach)
   // Design's style sections preview the Everyone layout (layout=everyone), like Home.
   const layoutTier = preview && params.get("layout") === "everyone" ? undefined : tier
+  // Charts or Partners switched off, opened by its address: the same screen as any section that isn't there.
+  if ((page === "charts" || page === "partners") && !preview && !coach.modules[page]) return <Placeholder area="student" section={page} />
   return (
     <DataModeProvider value={dataModeOf(params.get("data"))}>
       <PageRenderer page={page} layout={pageLayout(coach, page, theme.template, layoutTier, heightOf)} live={!preview} />

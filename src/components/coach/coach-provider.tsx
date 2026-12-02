@@ -136,11 +136,11 @@ function UnknownCommunity({ slug }: { slug: string }) {
       <div className="grid max-w-sm gap-3">
         <h1 className="text-xl font-semibold">No community at “{slug}”</h1>
         <p className="text-sm text-muted-foreground">
-          Communities made with the setup wizard are saved in this browser only (prototype). It may have been made in another browser,
+          Communities made with the setup wizard are saved in this browser only. It may have been made in another browser,
           or deleted.
         </p>
         <Link href="/" className="text-sm font-medium underline underline-offset-4">
-          Back to the prototype start page
+          Back to the start page
         </Link>
       </div>
     </div>

@@ -45,6 +45,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           title: "text-balance",
           // Sonner colours the description from its own theme, which can disagree with the page (dark Admin, light theme): follow the toast text instead.
           description: "!text-(--normal-text) opacity-80 text-balance",
+          // Undo and the other notice actions: a finger-sized target on touch screens (measured 46x24 on a phone, 24/11).
+          actionButton: "pointer-coarse:!h-9 pointer-coarse:!px-3.5",
         },
       }}
       {...props}

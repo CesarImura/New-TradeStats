@@ -1,5 +1,6 @@
 "use client"
 
+import type { CourseArt, Focus } from "./art"
 import type { Coach } from "./coaches"
 import type { CourseDraft } from "./communities"
 import { setStored, useStored } from "@/lib/prototype-store"
@@ -8,7 +9,7 @@ import { setStored, useStored } from "@/lib/prototype-store"
  * Courses: what the coach builds in Content (ADM-08 to ADM-13) and what
  * students take in Courses (STU-02 to STU-05, STU-29). One catalogue per
  * community, stored in the browser, so admin edits show on the student side.
- * The prototype's "today" is Monday 10 November 2025.
+ * The prototype's "today" is Wednesday 12 November 2025 (NOW in schedule.ts).
  */
 
 export type Status = "published" | "draft" | "scheduled" | "archived"
@@ -16,7 +17,8 @@ export type Status = "published" | "draft" | "scheduled" | "archived"
 export type Chapter = { at: number; title: string; ai?: boolean } // seconds into the video
 export type Download = { name: string; size: string }
 export type QuizQuestion = { id: string; q: string; options: string[]; answer: number }
-export type Quiz = { passMark: number; gate: boolean; questions: QuizQuestion[]; ai?: boolean }
+/** `passMark` is a count of right answers; `passPct` remembers the percentage the coach chose, so it holds when questions are added or removed. */
+export type Quiz = { passMark: number; passPct?: number; gate: boolean; questions: QuizQuestion[]; ai?: boolean }
 
 export type Lesson = {
   id: string
@@ -25,6 +27,10 @@ export type Lesson = {
   status: Status
   /** Shown to students while locked, e.g. "Thu 13 Nov". */
   unlockAt?: string
+  /** A recording saved from a livestream: the lesson shows the chat of that livestream in a "Chat replay" tab (see `streamId`). */
+  chatReplay?: boolean
+  /** The livestream this recording came from, so its chat can be read back. */
+  streamId?: string
   /** Open to students without access (a taster). Set from the lesson's Visibility in the admin. */
   freePreview?: boolean
   summary?: string
@@ -37,8 +43,12 @@ export type Lesson = {
   transcript?: string[]
   /** The video file, once uploaded. */
   video?: string
-  /** The lesson's picture in lists (a small JPEG as a data URL). Empty: the course's cover. */
+  /** The lesson's picture in lists (a small JPEG as a data URL). Empty: the generated lesson thumbnail of the course colour. */
   thumbnail?: string
+  /** Where to keep when the thumbnail is cropped (percent from the top left). */
+  thumbnailFocus?: Focus
+  /** The frame of the video the thumbnail comes from, in seconds (the prototype draws a different generated frame for each). Empty: the automatic frame. */
+  thumbnailAt?: number
 }
 
 export type Module = { id: string; title: string; lessons: Lesson[] }
@@ -49,6 +59,8 @@ export type Course = {
   tagline: string
   area: string
   status: Status
+  /** Day it went live, for the settings line ("12 Nov"). The sample published courses have none and read "2 Oct". */
+  publishedOn?: string
   scheduledFor?: string
   /** When it goes live, as local date and time ("2025-11-27T09:00"); `scheduledFor` is the same day for display. */
   scheduledAt?: string
@@ -56,8 +68,10 @@ export type Course = {
   tiers: string[]
   /** Index into the brand's series colours, for the cover. */
   color: number
-  /** The course's own cover picture (a small JPEG as a data URL). Empty: its colour. */
+  /** The course's single cover picture from before `art` (a small JPEG as a data URL); read as the master. Empty: the generated cover. */
   cover?: string
+  /** The course's pictures: a master for every format and, where the master crops badly, one for a format (lib/data/art.ts). */
+  art?: CourseArt
   /** When the coach last changed it, as a short phrase for the admin lists ("2 h ago"). */
   edited?: string
   /** Sold on its own, outside the tiers (set when it was made; the price lives in Sales). */
@@ -108,7 +122,6 @@ function seed(coach: Coach): Catalog {
         status: "published",
         tiers: [],
         color: 0,
-        cover: "/placeholders/course-foundations.svg",
         modules: [
           {
             id: "m1",
@@ -185,7 +198,6 @@ function seed(coach: Coach): Catalog {
         status: "published",
         tiers: [],
         color: 1,
-        cover: "/placeholders/course-playbook.svg",
         modules: [
           {
             id: "p1",
@@ -210,7 +222,6 @@ function seed(coach: Coach): Catalog {
         status: "published",
         tiers: upper,
         color: 2,
-        cover: "/placeholders/course-psychology.svg",
         modules: [
           { id: "x1", title: "Tilt", lessons: [L("x1l1", "Spotting tilt early", 15), L("x1l2", "Your stop-trading rule", 12)] },
           { id: "x2", title: "Routines", lessons: [L("x2l1", "A morning routine that holds", 14)] },
@@ -225,7 +236,6 @@ function seed(coach: Coach): Catalog {
         scheduledFor: "Thu 27 Nov",
         tiers: [],
         color: 3,
-        cover: "/placeholders/course-breakdowns.svg",
         modules: [{ id: "b1", title: "October", lessons: [L("b1l1", "NY open, 3 Nov", 26, { status: "draft" }), L("b1l2", "NY open, 5 Nov", 31, { status: "draft" })] }],
       },
       {
@@ -236,7 +246,6 @@ function seed(coach: Coach): Catalog {
         status: "draft",
         tiers: [],
         color: 4,
-        cover: "/placeholders/course-risk-lab.svg",
         modules: [{ id: "r1", title: "Drills", lessons: [L("r1l1", "The 1% drill", 9, { status: "draft" })] }],
       },
       {
@@ -329,7 +338,7 @@ export function useProgress(slug: string) {
 // ---------- writes
 
 export function saveCatalog(coach: Coach, update: (c: Catalog) => Catalog) {
-  setStored<Catalog>(catalogKey(coach.slug), (c) => update(c), seedFor(coach))
+  return setStored<Catalog>(catalogKey(coach.slug), (c) => update(c), seedFor(coach))
 }
 
 export function updateProgress(slug: string, update: (p: Progress) => Progress) {
@@ -380,12 +389,24 @@ export function neighbours(c: Course, id: string) {
 
 export const canAccess = (c: Course, tierId: string | undefined) => c.tiers.length === 0 || (!!tierId && c.tiers.includes(tierId))
 
+/** A question students can answer: the question and every option are filled in. */
+export const completeQuestion = (q: QuizQuestion) => !!q.q.trim() && q.options.every((o) => !!o.trim())
+/** The quiz a student gets: unfinished questions are left out, and with none left there is no quiz (so nothing stays locked). */
+export function studentQuiz(l: Lesson): Quiz | undefined {
+  const quiz = l.quiz
+  const questions = quiz?.questions.filter(completeQuestion) ?? []
+  if (!quiz || !questions.length) return undefined
+  // With questions left out, the coach's percentage is applied to the ones that remain.
+  const mark = quiz.passPct && questions.length < quiz.questions.length ? Math.max(1, Math.ceil((quiz.passPct / 100) * questions.length)) : quiz.passMark
+  return { ...quiz, questions, passMark: Math.min(mark, questions.length) }
+}
+
 /** A gated quiz must be passed before the next lesson opens. */
 export function gateBefore(c: Course, lessonId: string, p: Progress) {
   const list = openLessons(c)
   const i = list.findIndex((l) => l.id === lessonId)
   for (let j = 0; j < i; j++) {
-    const q = list[j].quiz
+    const q = studentQuiz(list[j])
     if (q?.gate && (p.quiz[list[j].id] ?? -1) < q.passMark) return list[j]
   }
   return null

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { createCommunity } from "@/components/onboarding/setup-community"
 import { customCommunities, deleteCommunity } from "@/lib/data/communities"
 import { PROTO_AREAS, PROTO_DEFAULT_SLUG } from "./flows"
+import { ScreenControls } from "./screen-controls"
 
 /** A community made on this browser with nothing in it: shows every screen as a platform that has just been created (Figma "New platform" variants). */
 const EMPTY_SLUG = "new-platform"
@@ -81,7 +82,7 @@ export function PrototypePanel({ area, compact, onCompact }: { area: "student" |
   return (
     <div className="flex max-h-[min(640px,calc(100svh-6rem))] flex-col gap-3 font-[family-name:var(--admin-font-family-primary)] text-a-text">
       <div className="flex items-center justify-between gap-2">
-        <div role="tablist" aria-label="Prototype controller" className="flex gap-0.5 rounded-a-md border border-a-border-subtle bg-a-subtle p-0.5">
+        <div role="tablist" aria-label="Demo controller" className="flex gap-0.5 rounded-a-md border border-a-border-subtle bg-a-subtle p-0.5">
           {([["go", "Go to"], ["settings", "Settings"]] as const).map(([id, label]) => (
             <button
               key={id}
@@ -96,6 +97,7 @@ export function PrototypePanel({ area, compact, onCompact }: { area: "student" |
         </div>
         <span className="truncate t-caption text-a-text-3">{coach.name}</span>
       </div>
+      <ScreenControls />
 
       {tab === "go" ? (
         <>

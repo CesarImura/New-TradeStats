@@ -6,6 +6,7 @@ import type { Course } from "./learning"
 import { setStored, useStored } from "@/lib/prototype-store"
 import { isSetupSlug } from "./communities"
 import { useEmptyIfSetup } from "./use-communities"
+import { TODAY_ISO } from "./schedule"
 
 /**
  * Tiers, groups and access (ADM-14, ADM-15, ADM-29 to ADM-31). One store per
@@ -47,18 +48,18 @@ const NO_TIERS: Tier[] = []
 
 const FEATURES = [
   ["All core courses", "Weekly live session", "Community and Discord", "AI questions: 20 a month"],
-  ["Everything in the first tier", "Daily live trading desk", "Group trade reviews", "Unlimited AI questions"],
+  ["Everything in the first tier", "Daily live trading desk", "Group trade reviews · Soon", "Unlimited AI questions"],
   ["Everything in the tiers before", "1:1 call every month", "Personal trading plan", "Direct line to the coach"],
 ]
 
 /** What the sample communities' known tiers start with (Figma Sales · Tiers & prices). */
 const SEED_BY_ID: Record<string, Partial<TierExtra>> = {
-  core: { trial: 0, yearly: "€490", features: ["All courses", "Community and lives", "Journal feedback · 2 / month"], featured: false },
-  desk: { trial: 7, yearly: "€1,290", features: ["Everything in Inner Circle", "Daily desk call", "Journal feedback · unlimited"], featured: true },
+  core: { trial: 0, yearly: "€490", features: ["All courses", "Community and livestreams", "Journal feedback · Soon"], featured: false },
+  desk: { trial: 7, yearly: "€1,290", features: ["Everything in Inner Circle", "Daily desk call", "Journal feedback · Soon"], featured: true },
   vip: { trial: 0, installments: false, hidden: true, features: ["Everything in Trading Desk", "4 calls a month", "Private channel"], featured: false },
 }
 
-/** `slug`: the sample texts of Sales · Tiers & prices are Kairo FX's; every other community starts from the generic list by position (Figma Join · Subscribe: "Everything in the first tier", "Group trade reviews"…). */
+/** `slug`: the sample texts of Sales · Tiers & prices are Kairo FX's; every other community starts from the generic list by position (Figma Join · Subscribe: "Everything in the first tier", "Group trade reviews · Soon"…). */
 export function blankExtra(i: number, id?: string, slug?: string): TierExtra {
   return { trial: i === 0 ? 7 : 0, installments: false, hidden: false, role: "", description: "", features: FEATURES[Math.min(i, 2)], featured: i === 1, ...(id && slug === "kairo" ? SEED_BY_ID[id] : undefined) }
 }
@@ -114,7 +115,12 @@ export function tiersForNewCourse(tiers: { id: string; unlocks?: "all" | string[
   return all.length === tiers.length ? [] : all.length ? all : [NO_TIER]
 }
 
-export const amount = (price: string) => Number(price.replace(/[^\d.]/g, "")) || 0
+/** "€49,99" and "€49.99" are both 49.99; "€1,200" (a comma before three digits) is a thousands mark. */
+export const amount = (price: string) => {
+  const raw = price.replace(/[^\d.,]/g, "")
+  const decimal = /,\d{1,2}$/.test(raw) && !raw.includes(".") ? raw.replace(",", ".") : raw.replace(/,/g, "")
+  return Number(decimal) || 0
+}
 export const per = (cadence: string) => (cadence === "once" ? "once" : cadence === "quarter" ? "/ 3 months" : `/ ${cadence}`)
 
 // ---------- groups
@@ -195,7 +201,7 @@ export const GROUP_RULES: { value: GroupRule; label: string; short: string }[] =
 ]
 
 export type AccessSettings = {
-  /** Locked content: shown with "Unlock with …" as an upsell, or hidden. */
+  /** Locked content: shown with "See <tier>" as an upsell, or hidden. */
   locked: "show" | "hide"
   /** Module overrides, "courseId/moduleId" → tier ids. Missing means it follows the course. */
   modules: Record<string, string[]>
@@ -207,13 +213,20 @@ export type AccessSettings = {
 
 /** Features that follow a tier, in the order the Access tab lists them. Charts and the AI start with the higher tiers. */
 export const ACCESS_FEATURES = [
-  { id: "journal", name: "Journal feedback", from: 0 },
+  { id: "journal", name: "Journal feedback · Soon", from: 0 },
   { id: "live", name: "Livestreams", from: 0 },
   { id: "charts", name: "Charts", from: 1 },
-  { id: "ai", name: "AI assistant", from: 1 },
+  { id: "ai", name: "AI assistant", from: 0 },
 ]
 
 const NO_ACCESS: AccessSettings = { locked: "show", modules: {}, groups: {} }
+
+/** The tiers that get a feature: what Sales → Access saved, else every paid tier from the feature's starting position (Charts: the only paid tier, when there is just one). */
+export function featureTiers(a: AccessSettings, tiers: { id: string; price: string }[], id: string): string[] {
+  const paid = tiers.filter((t) => !isFreeTier(t))
+  const from = id === "charts" && paid.length === 1 ? 0 : (ACCESS_FEATURES.find((f) => f.id === id)?.from ?? 0)
+  return a.features?.[id] ?? paid.slice(from).map((t) => t.id)
+}
 
 export function useAccess(slug: string) {
   return useStored(`${slug}:access`, NO_ACCESS)
@@ -277,7 +290,7 @@ export function useViewerGroup(coach: Coach): Group | undefined {
   return groups.find((g) => g.id === id)
 }
 
-const TODAY = "2025-11-10"
+const TODAY = TODAY_ISO
 const OFFSET: Partial<Record<GroupRule, number>> = { start: 0, week2: 7, week3: 14, week4: 21 }
 
 /** For a group member: is the course open yet, and from when. `null` when the group rule doesn't apply. */

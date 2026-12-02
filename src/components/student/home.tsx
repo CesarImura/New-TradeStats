@@ -9,6 +9,7 @@ import { DataModeProvider, dataModeOf } from "@/components/widgets/parts/shared"
 import { useViewerTier } from "@/lib/data/access"
 import { DEMO_STUDENT } from "@/lib/data/sample"
 import { pageLayout } from "@/lib/theme/resolve"
+import { TODAY_LONG } from "@/lib/clock"
 
 /** STU-01. Laid out by the coach in Design → Home page, per tier. */
 export function StudentHome() {
@@ -22,7 +23,7 @@ export function StudentHome() {
     <DataModeProvider value={dataModeOf(params.get("data"))}>
       <div className="flex flex-col page-gap">
         <div className="flex flex-col gap-1">
-          <span className="eyebrow">Monday, 12 October</span>
+          <span className="eyebrow">{TODAY_LONG}</span>
           <h1 className="text-3xl leading-tight md:text-4xl">Good morning, {DEMO_STUDENT.first}</h1>
         </div>
         <StartHere />

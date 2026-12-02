@@ -20,7 +20,7 @@ export const OFFERS: { id: string; label: string; module?: ModuleId; ask?: boole
   { id: "signals", label: "Signals", ask: true },
   { id: "charts", label: "Chart analysis", module: "charts" },
   { id: "community", label: "Community chat", module: "community" },
-  { id: "journal", label: "Trade reviews", module: "journal" },
+  { id: "journal", label: "Trade reviews · Soon", module: "journal" },
 ]
 
 type Answers = NonNullable<Account["answers"]>

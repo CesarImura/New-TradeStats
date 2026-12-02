@@ -22,7 +22,7 @@ export const NOTICE_KINDS: NoticeKindInfo[] = [
 /** Always on: the coach can read them here but not switch them off. */
 export const REQUIRED_NOTICES: { id: string; name: string; when: string }[] = [
   { id: "security", name: "Security", when: "A new sign-in, or a change to your password or e-mail" },
-  { id: "plan", name: "Plan and invoices", when: "Your Traderhub plan, its invoices and changes to the terms" },
+  { id: "plan", name: "Plan and invoices", when: "Your TradeHub plan, its invoices and changes to the terms" },
   { id: "payouts", name: "Payouts", when: "Our payment partner needs a document or a check from you" },
 ]
 

@@ -24,7 +24,7 @@ export const BLOCK_INFO: Record<BlockType, { name: string; hint: string }> = {
   hero: { name: "Hero", hint: "Heading, text and button" },
   about: { name: "About you", hint: "Photo and short bio" },
   results: { name: "What they said", hint: "Quotes from students" },
-  curriculum: { name: "Courses it unlocks", hint: "From Content" },
+  curriculum: { name: "Courses in this tier", hint: "From Content" },
   week: { name: "A week with us", hint: "Lives, calls and community at a glance" },
   tiers: { name: "Tiers & prices", hint: "From Tiers & prices" },
   groups: { name: "Next groups", hint: "Upcoming cohorts with seats left" },
@@ -63,8 +63,8 @@ export function defaultBlocks(coach: Coach): Block[] {
     },
     { id: "curriculum", type: "curriculum", on: true, title: "What's inside", text: "Step by step, from the basics to a playbook of your own." },
     { id: "week", type: "week", on: true, title: "A week with us", text: "" },
-    { id: "tiers", type: "tiers", on: true, title: "Pick your plan", text: "Cancel any time. Upgrade whenever you like; you only pay the difference." },
-    { id: "groups", type: "groups", on: true, title: "Start together", text: "Join a group and go through the program with others, week by week." },
+    { id: "tiers", type: "tiers", on: true, title: "Pick your plan", text: "Cancel anytime. Upgrade whenever you like; you only pay the difference." },
+    { id: "groups", type: "groups", on: true, title: "Start together", text: "Join a group and go through the programme with others, week by week." },
     {
       id: "faq",
       type: "faq",
@@ -74,7 +74,7 @@ export function defaultBlocks(coach: Coach): Block[] {
       items: [
         { q: "Is this for beginners?", a: "Yes. The first course starts from zero; experienced traders can skip ahead." },
         { q: "Do I get trade signals?", a: "No. You learn a process and get feedback on your own trades. Education only, no investment advice." },
-        { q: "Can I cancel?", a: "Any time, in two clicks. You keep access until the end of the period you paid for." },
+        { q: "Can I cancel?", a: "Anytime, in two clicks. You keep access until the end of the period you paid for." },
         { q: "Which broker do I need?", a: "Any. The journal connects to the most common brokers, or you enter trades by hand." },
       ],
     },

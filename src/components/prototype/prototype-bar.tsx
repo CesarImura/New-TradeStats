@@ -80,7 +80,7 @@ export function PrototypeBar({ area }: { area: "student" | "admin" | "site" }) {
       <div
         data-proto-bar
         role="complementary"
-        aria-label="Prototype: switch between admin and student"
+        aria-label="Demo: switch between admin and student"
         className={cn(
           "fixed right-4 bottom-20 z-50 flex items-center gap-1 rounded-full bg-a-panel p-1 text-a-text shadow-[0_8px_24px_rgb(0_0_0/0.5)] ring-1 ring-a-border-strong transition-[padding] duration-200 ease-out md:bottom-4",
           inEditor && "lg:right-auto lg:bottom-3 lg:left-2 lg:w-14 lg:flex-col lg:items-stretch lg:rounded-2xl",
@@ -97,7 +97,7 @@ export function PrototypeBar({ area }: { area: "student" | "admin" | "site" }) {
           </>
         )}
         <PopoverTrigger
-          render={<button className={cn("grid size-7 max-lg:size-10 pointer-coarse:size-10 place-items-center rounded-full text-a-text-2 outline-none hover:bg-a-hover hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus", inEditor && "lg:w-full")} aria-label="Prototype settings" />}
+          render={<button className={cn("grid size-7 max-lg:size-10 pointer-coarse:size-10 place-items-center rounded-full text-a-text-2 outline-none hover:bg-a-hover hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus", inEditor && "lg:w-full")} aria-label="Demo settings" />}
         >
           <FlaskConical className="size-3.5" />
         </PopoverTrigger>

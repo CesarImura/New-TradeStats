@@ -101,7 +101,7 @@ export function CoachFeedback({ variant = "queue" }: WidgetProps) {
   const detailed = useMore("detailed")
   const font = useFigureFont()
   if (empty)
-    return <WidgetEmpty icon={MessageSquareReply} title="No reviews yet" text={`Mark a trade “Please review” in your journal and ${coach.coachName} will answer here.`} />
+    return <WidgetEmpty icon={MessageSquareReply} title="No reviews yet" text={`Ask for a review on a trade in your journal and ${coach.coachName} will answer here.`} />
   const waiting = FEEDBACK.items.filter((i) => i.status === "waiting")
   const answered = FEEDBACK.items.filter((i) => i.status === "answered")
   const latest = answered[0]
@@ -264,7 +264,7 @@ export function BookCall({ variant = "slots" }: WidgetProps) {
   const left = Math.max(0, CALL_ALLOWANCE.included - CALL_ALLOWANCE.used - booked)
   const book = (label: string) => {
     setPicked(label)
-    toast.success(`Booked: ${label} with ${coach.coachName}`, { description: "Added to your calendar. (Prototype)" })
+    toast.success(`Booked: ${label} with ${coach.coachName}`, { description: "Added to your calendar." })
   }
 
   if (!next) return <WidgetEmpty icon={CalendarClock} title="No free times this week" text={`${coach.coachName} opens new 1:1 times every Sunday.`} />
@@ -343,7 +343,7 @@ export function BookCall({ variant = "slots" }: WidgetProps) {
 
   if (variant === "allowance") {
     return (
-      <WCard icon={CalendarClock} title="1:1 calls" meta={`${meta} · October`} chip={leftChip}>
+      <WCard icon={CalendarClock} title="1:1 calls" meta={`${meta} · November`} chip={leftChip}>
         <div className="flex min-w-0 shrink-0 items-center gap-3">
           <div className="min-w-0 flex-1">{allowanceBar}</div>
           <span className="shrink-0 text-[0.6875rem] leading-4 tabular-nums" style={{ fontFamily: font }}>

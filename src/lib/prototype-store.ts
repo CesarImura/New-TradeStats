@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { toast } from "@/lib/toast"
+import { demoNow } from "@/lib/clock"
 import type { CustomPage, MenuId, ModuleId, Wording } from "@/lib/data/coaches"
 import type { CoursePageDraft } from "@/lib/data/course-page"
 import type { JoinDraft } from "@/lib/data/join"
@@ -102,7 +103,7 @@ function warnFull() {
   if (Date.now() - warnedAt < 4000) return
   warnedAt = Date.now()
   toast.error("Couldn't save: the browser's storage is full", {
-    description: "Your last change wasn't kept. Remove a large picture, or reset this community from the prototype menu, then try again.",
+    description: "Your last change wasn't kept. Remove a large picture, or reset this community from the demo settings, then try again.",
   })
 }
 
@@ -225,8 +226,9 @@ export function mergeOverrides(base: Overrides, patch: Partial<Overrides>): Over
   }
 }
 
+/** Saves the working copy. Returns false when the browser refused it (and the coach was told): the draft is then as it was. */
 export function setDraft(slug: string, next: Overrides | null) {
-  write(k.draft(slug), next)
+  return write(k.draft(slug), next)
 }
 
 /**
@@ -240,7 +242,7 @@ export function publish(slug: string, label = "Published") {
   const pub = read<Overrides>(k.pub(slug), EMPTY)
   const oldImages = read<Record<string, string>>(k.images(slug), NO_IMAGES)
   const old = read<Version[]>(k.history(slug), []).map((v) => ({ ...v, snapshot: unpack(v.snapshot, oldImages) }))
-  const versions = [{ at: new Date().toISOString(), label, snapshot: pub }, ...old].slice(0, 12)
+  const versions = [{ at: demoNow().toISOString(), label, snapshot: pub }, ...old].slice(0, 12)
 
   // What students see comes first. If it doesn't fit, make room by dropping history.
   if (!write(k.pub(slug), draft, { quiet: true })) {
@@ -258,7 +260,7 @@ export function publish(slug: string, label = "Published") {
 export function keepVersion(slug: string, label: string, snapshot: Overrides) {
   const oldImages = read<Record<string, string>>(k.images(slug), NO_IMAGES)
   const old = read<Version[]>(k.history(slug), []).map((v) => ({ ...v, snapshot: unpack(v.snapshot, oldImages) }))
-  writeHistory(slug, [{ at: new Date().toISOString(), label, snapshot }, ...old].slice(0, 12))
+  writeHistory(slug, [{ at: demoNow().toISOString(), label, snapshot }, ...old].slice(0, 12))
 }
 
 /** Keeps as many versions as fit, newest first, with only the pictures they use. */
@@ -308,8 +310,8 @@ export function readStored<T>(key: string, fallback: T): T {
   return read<T>(`proto:${key}`, fallback)
 }
 
-/** Save under `proto:<key>`; pass a function to update from the current value. */
+/** Save under `proto:<key>`; pass a function to update from the current value. Returns false when the browser refused it (and the coach was told). */
 export function setStored<T>(key: string, value: T | ((current: T) => T), fallback?: T) {
   const next = typeof value === "function" ? (value as (c: T) => T)(read<T>(`proto:${key}`, fallback as T)) : value
-  write(`proto:${key}`, next)
+  return write(`proto:${key}`, next)
 }

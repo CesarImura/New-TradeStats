@@ -1,6 +1,7 @@
 import { setStored, useStored } from "@/lib/prototype-store"
 import type { Coach } from "./coaches"
-import { NOW } from "./schedule"
+import { addMinutes } from "date-fns"
+import { NOW, at, type Item } from "./schedule"
 import { isSetupSlug } from "./communities"
 import { useEmptyIfSetup } from "./use-communities"
 
@@ -36,7 +37,13 @@ export type Livestream = {
   viewers: number
   chat: ChatMessage[]
   /** After it ends: the recording is made, then it is ready to use. */
-  recording?: "processing" | "ready"
+  recording?: "processing" | "ready" | "failed"
+  /** When it ended (real ms), so the recording finishes even if the coach leaves the studio. */
+  endedAt?: number
+  /** How many times the recording was tried: a failed one can be tried again. */
+  recTries?: number
+  /** "Add it to a course as a lesson": the recording becomes a draft lesson in this module once it is ready. */
+  toCourse?: { courseId: string; moduleId: string }
   /** Planned length in minutes (before it starts). */
   planned?: number
   /** Where students find it: the calendar and the Live page, or the Live page only. */
@@ -166,3 +173,18 @@ export function untilLabel(startsAt: string, now = NOW) {
 
 /** "1 h 30 min" */
 export const lengthLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`)
+
+/**
+ * The livestreams that show on the Calendar (the ones set to "Calendar and Live page") as live sessions.
+ * A calendar event with the same title at the same day and time already stands for it, so that one wins.
+ */
+export function streamItems(streams: Livestream[], taken: Item[], from: Date, to: Date): Item[] {
+  return streams
+    .filter((s) => s.where !== "live")
+    .map((s) => {
+      const start = at(s.startsAt)
+      return { key: `stream-${s.id}`, kind: "live" as const, title: s.title, start, end: addMinutes(start, s.minutes ?? s.planned ?? 60), stream: { id: s.id, state: s.state } }
+    })
+    .filter((i) => i.start >= from && i.start < to)
+    .filter((i) => !taken.some((t) => t.kind === "live" && t.title === i.title && +t.start === +i.start))
+}

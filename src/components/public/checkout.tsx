@@ -5,32 +5,36 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Check, CreditCard, Loader2, Lock, Tag, Users, Wallet } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
+import { usePaymentResult } from "@/components/prototype/demo-store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { amount, fmtDate, isFull, isOfferOnly, per, useGroups, useTiers } from "@/lib/data/access"
-import { COUPONS } from "@/lib/data/people"
-import { bookingUrlOk, useBookingUrl } from "@/lib/data/booking"
+import { COUPONS, COUPON_FLOOR, COUPON_USES, couponEnded } from "@/lib/data/people"
+import { bookingUrlOk, useShownBookingUrl } from "@/lib/data/booking"
 import { savePurchase } from "@/lib/data/sales-page"
-import { useStored } from "@/lib/prototype-store"
+import { setStored, useStored } from "@/lib/prototype-store"
 import { cn } from "@/lib/utils"
+import { TODAY_ISO } from "@/lib/clock"
 
-const AFFILIATES: Record<string, string> = { JONAS: "Jonas Pereira", SARA: "Sara Kowalski", TARIQ: "Tariq Bello" }
+const AFFILIATES: Record<string, string> = { JONAS: "Jonas Pereira", SARA: "Sara Kowalski", TARIQ: "Tariq Bello", ALEXM: "Alex" }
 
 type Applied = { code: string; kind: "percent" | "amount" | "trial" | "affiliate"; value: number; label: string } | { code: string; kind: "invalid"; value: 0; label: string }
 
-function applyCode(raw: string, coupons: typeof COUPONS): Applied | null {
+/** A code only counts for the tier it was made for, before its end date, while uses are left, while it is not paused and once per e-mail. */
+function applyCode(raw: string, coupons: typeof COUPONS, tierId: string, email: string, uses: typeof COUPON_USES): Applied | null {
   const code = raw.trim().toUpperCase()
   if (!code) return null
   if (AFFILIATES[code]) return { code, kind: "affiliate", value: 0, label: `Invited by ${AFFILIATES[code]}` }
   const c = coupons.find((x) => x.code === code)
   if (!c) return { code, kind: "invalid", value: 0, label: "This code doesn't exist. You can still join at the normal price." }
-  if (!c.active) return { code, kind: "invalid", value: 0, label: "This code has ended. You can still join at the normal price." }
-  const pct = c.discount.match(/(\d+)%/)
-  if (pct) return { code, kind: "percent", value: Number(pct[1]), label: c.discount }
-  const eur = c.discount.match(/€(\d+)/)
-  if (eur) return { code, kind: "amount", value: Number(eur[1]), label: c.discount }
+  if (c.paused || !c.active) return { code, kind: "invalid", value: 0, label: "This code is not active. You can still join at the normal price." }
+  if (couponEnded(c)) return { code, kind: "invalid", value: 0, label: c.ends && c.ends < TODAY_ISO ? "This code has ended. You can still join at the normal price." : "This code has no uses left. You can still join at the normal price." }
+  if (c.tiers.length > 0 && !c.tiers.includes(tierId)) return { code, kind: "invalid", value: 0, label: "This code does not work for this plan. You can still join at the normal price." }
+  if (uses[code]?.includes(email.trim().toLowerCase())) return { code, kind: "invalid", value: 0, label: "This code was already used with this e-mail. You can still join at the normal price." }
+  if (c.kind === "percent") return { code, kind: "percent", value: Math.min(100, c.amount), label: c.discount }
+  if (c.kind === "amount") return { code, kind: "amount", value: c.amount, label: c.discount }
   const days = c.discount.match(/(\d+)-day/)
   if (days) return { code, kind: "trial", value: Number(days[1]), label: c.discount }
   return { code, kind: "invalid", value: 0, label: "This code can't be used here." }
@@ -41,12 +45,15 @@ function applyCode(raw: string, coupons: typeof COUPONS): Applied | null {
  * Prototype: the payment fields are a picture of the provider's form; nothing is charged.
  */
 export function Checkout() {
-  const { coach, base } = useCoach()
+  const { coach, base, preview } = useCoach()
   const router = useRouter()
   const params = useSearchParams()
   const tiers = useTiers(coach)
   const groups = useGroups(coach)
   const coupons = useStored(`${coach.slug}:coupons`, COUPONS)
+  const uses = useStored(`${coach.slug}:coupon-uses`, COUPON_USES)
+  // Set once this payment has recorded its own use, so the code doesn't read as used while the page moves on.
+  const [redeemed, setRedeemed] = useState(false)
   // An offer-only tier is not on sale here: it comes with an offer link.
   const paid = tiers.filter((t) => amount(t.price) > 0 && !isOfferOnly(t))
   const asked = paid.find((t) => t.id === params.get("tier"))
@@ -55,25 +62,34 @@ export function Checkout() {
   // Wizard-made communities arrive after the first render (the provider shows a stand-in until then), so fall back to the first paid tier.
   const tier = tiers.find((t) => t.id === tierId) ?? tiers.find((t) => t.id === firstPaid)
   const [yearly, setYearly] = useState(params.get("cycle") === "yearly")
-  const open = groups.filter((g) => tier && g.tiers.includes(tier.id) && !isFull(g) && g.end >= "2025-11-12")
+  const open = groups.filter((g) => tier && g.tiers.includes(tier.id) && !isFull(g) && g.end >= TODAY_ISO)
   const [groupId, setGroupId] = useState(params.get("group") ?? "")
   const group = open.find((g) => g.id === groupId)
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
   const [codeInput, setCodeInput] = useState(params.get("ref")?.toUpperCase() ?? "")
-  const [applied, setApplied] = useState<Applied | null>(() => applyCode(params.get("ref") ?? "", coupons))
+  // The code the visitor sent in; whether it counts is worked out against the plan chosen right now.
+  const [sentCode, setSentCode] = useState(params.get("ref") ?? "")
   const [method, setMethod] = useState<"card" | "wallet">("card")
   const [busy, setBusy] = useState(false)
+  // What the payment partner answers is chosen in the demo panel, outside the product (same as the offer checkout).
+  const result = usePaymentResult()
+  const [error, setError] = useState("")
+  const [bank, setBank] = useState(false)
   const copy = coach.join?.screens?.subscribe ?? {}
 
-  const bookingUrl = useBookingUrl(coach.slug)
+  const bookingUrl = useShownBookingUrl(coach.slug, preview)
   const booking = bookingUrlOk(bookingUrl) ? bookingUrl.trim() : undefined
 
   if (!tier) return <p className="p-10 text-center text-muted-foreground">No paid plans yet.</p>
 
+  const applied = applyCode(sentCode, coupons, tier.id, email, redeemed ? {} : uses)
   const isYearly = yearly && !!tier.yearly
   const list = amount(isYearly ? tier.yearly! : tier.price)
-  const off = applied?.kind === "percent" ? Math.round(list * applied.value) / 100 : applied?.kind === "amount" ? Math.min(list, applied.value) : 0
+  const asksOff = applied?.kind === "percent" ? Math.round(list * applied.value) / 100 : applied?.kind === "amount" ? applied.value : 0
+  // A discount stops at the lowest price; a plan already there gets nothing off.
+  const off = Math.max(0, Math.min(asksOff, Math.round((list - COUPON_FLOOR) * 100) / 100))
+  const capped = asksOff > off
   // Figma Join 04 has no free trial: a plan's own trial only applies when the link asks for it (?trial=1); a trial code always does.
   const trial = applied?.kind === "trial" ? applied.value : params.get("trial") ? tier.trial : 0
   const first = list - off
@@ -82,10 +98,47 @@ export function Checkout() {
   const money = (n: number) => `€${n.toLocaleString("en", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
   const cadence = isYearly ? "/ year" : per(tier.cadence)
   const trialEnd = (() => {
-    const d = new Date("2025-11-12T12:00:00Z")
+    const d = new Date(`${TODAY_ISO}T12:00:00Z`)
     d.setUTCDate(d.getUTCDate() + trial)
     return fmtDate(d.toISOString().slice(0, 10), false)
   })()
+
+  const complete = () => {
+    const used = applied && applied.kind !== "invalid" && applied.kind !== "affiliate" && !(capped && !off) ? applied.code : undefined
+    if (used) {
+      setRedeemed(true)
+      setStored<typeof COUPON_USES>(`${coach.slug}:coupon-uses`, (u) => ({ ...u, [used]: [...(u[used] ?? []), email.trim().toLowerCase()] }), COUPON_USES)
+    }
+    savePurchase(coach.slug, {
+      tier: tier.id,
+      cycle: isYearly ? "yearly" : "regular",
+      email,
+      name,
+      group: group?.id,
+      coupon: applied && applied.kind !== "invalid" && !(capped && !off) ? applied.code : undefined,
+      discount: off ? money(off) : undefined,
+      total: today,
+      trial,
+    })
+    router.push(`${base}/account`)
+  }
+  const pay = () => {
+    setBusy(true)
+    setError("")
+    setTimeout(() => {
+      if (result === "declined") {
+        setBusy(false)
+        setError("Your card was declined. Nothing was charged. Try another card, or ask your bank to allow the payment.")
+        return
+      }
+      if (result === "bank") {
+        setBusy(false)
+        setBank(true)
+        return
+      }
+      complete()
+    }, 900)
+  }
 
   return (
     <div className="mx-auto grid w-full max-w-[1080px] gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -141,7 +194,7 @@ export function Checkout() {
                   >
                     {/* Name first, details after it: told apart by weight, both in a colour that reads at 4.5:1. */}
                     <span className="font-medium">{g.name}</span>
-                    {g.id && <span> · {g.start <= "2025-11-12" ? "running" : `starts ${fmtDate(g.start, false)}`}, {g.seats - g.members} left</span>}
+                    {g.id && <span> · {g.start <= TODAY_ISO ? "running" : `starts ${fmtDate(g.start, false)}`}, {g.seats - g.members} left</span>}
                   </button>
                 ))}
               </div>
@@ -225,19 +278,24 @@ export function Checkout() {
             className="grid gap-1.5"
             onSubmit={(e) => {
               e.preventDefault()
-              setApplied(applyCode(codeInput, coupons))
+              setSentCode(codeInput)
             }}
           >
             <Label htmlFor="co-code" className="flex items-center gap-1.5">
               <Tag className="size-3.5" /> Coupon or invite code
             </Label>
             <div className="flex gap-2">
-              <Input id="co-code" value={codeInput} onChange={(e) => setCodeInput(e.target.value.toUpperCase())} placeholder="e.g. WELCOME10" className="font-mono" />
+              <Input id="co-code" value={codeInput} onChange={(e) => setCodeInput(e.target.value.toUpperCase())} placeholder="e.g. AUTUMN20" className="font-mono" />
               <Button type="submit" variant="outline" disabled={!codeInput.trim()}>
                 Apply
               </Button>
             </div>
-            {applied && <span className={cn("text-xs", applied.kind === "invalid" ? "text-destructive" : "text-primary")}>{applied.label}</span>}
+            {applied && !capped && <span className={cn("text-xs", applied.kind === "invalid" ? "text-destructive" : "text-primary")}>{applied.label}</span>}
+            {capped && (
+              <span className="text-xs text-muted-foreground">
+                {off ? `The lowest price is ${money(COUPON_FLOOR)}, so ${applied?.code} takes ${money(off)} off this plan.` : `This plan can't go lower, so ${applied?.code} takes nothing off. You can still join at the normal price.`}
+              </span>
+            )}
           </form>
           <Separator />
           <dl className="grid gap-1.5 text-sm">
@@ -264,30 +322,24 @@ export function Checkout() {
               <dd className="tabular-nums">{money(today)}</dd>
             </div>
             <dd className="text-xs text-muted-foreground">
-              {trial > 0 ? `Then ${money(first)} ${cadence} from ${trialEnd}.` : tier.cadence === "once" ? "One payment." : `Then ${money(list)} ${cadence}.`} VAT included. Cancel any time.
+              {trial > 0 ? `Then ${money(first)} ${cadence} from ${trialEnd}.` : tier.cadence === "once" ? "One payment." : `Then ${money(list)} ${cadence}.`} VAT included. Cancel anytime.
             </dd>
           </dl>
-          <Button
-            size="lg"
-            disabled={!emailOk || busy}
-            onClick={() => {
-              setBusy(true)
-              setTimeout(() => {
-                savePurchase(coach.slug, {
-                  tier: tier.id,
-                  cycle: isYearly ? "yearly" : "regular",
-                  email,
-                  name,
-                  group: group?.id,
-                  coupon: applied && applied.kind !== "invalid" ? applied.code : undefined,
-                  discount: off ? money(off) : undefined,
-                  total: today,
-                  trial,
-                })
-                router.push(`${base}/account`)
-              }, 900)
-            }}
-          >
+          {error && (
+            <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {bank && (
+            <div role="alert" className="grid gap-2 rounded-md border p-3 text-sm">
+              <span>Your bank asks you to confirm this payment of {money(today)}.</span>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => { setBank(false); setBusy(true); setTimeout(complete, 600) }}>Confirm in my bank app</Button>
+                <Button size="sm" variant="outline" onClick={() => { setBank(false); setError("The payment was not confirmed. Nothing was charged. You can try again.") }}>Cancel</Button>
+              </div>
+            </div>
+          )}
+          <Button size="lg" disabled={!emailOk || busy || bank} onClick={pay}>
             {busy && <Loader2 className="animate-spin" />}
             {trial > 0 ? `Start free trial` : `Pay ${money(today)}`}
           </Button>

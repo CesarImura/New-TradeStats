@@ -4,7 +4,7 @@ import { useId } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * The Traderhub logo (Figma: Admin / Logo 1096:2456, mark 23 x 24.5). The only mark to use anywhere: the "T" with a
+ * The TradeHub logo (Figma: Admin / Logo 1096:2456, mark 23 x 24.5). The only mark to use anywhere: the "T" with a
  * gradient from top to bottom (#FF4701 → #FF9003). Tones match the Figma: brand (white wordmark, dark backgrounds),
  * brand-light (black wordmark, light backgrounds), and the one-colour white, gray (#757575) and black, flat on mark and
  * wordmark. Never the flat orange "T" or the "TradeStats" wordmark (both retired on 13/11).
@@ -41,12 +41,12 @@ export function LogoMark({ tone = "brand", size = 25, className }: { tone?: Logo
   )
 }
 
-/** The mark and the "Traderhub" wordmark (Admin / Logo: 10 px apart, Heading M). */
+/** The mark and the "TradeHub" wordmark (Admin / Logo: 10 px apart, Heading M). */
 export function Logo({ tone = "brand", size = 25, className, wordClassName }: { tone?: LogoTone; size?: number; className?: string; wordClassName?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark tone={tone} size={size} />
-      <span className={cn("t-heading-m", tone === "brand" ? "text-a-text" : WORD[tone], wordClassName)}>Traderhub</span>
+      <span className={cn("t-heading-m", tone === "brand" ? "text-a-text" : WORD[tone], wordClassName)}>TradeHub</span>
     </span>
   )
 }

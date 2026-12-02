@@ -38,9 +38,9 @@ export function generatedStudents(existing: Student[], total = 201): Student[] {
   }
   // Figma Students 01 says 86 active this week (activeDays 10 or more of 14): with the 8 written ones that is 78 of the fine ones, spread by a stride.
   let fine = 0
-  // The groups only take Trading Desk students (Sales · Groups: Futures A 12, Futures B 8, December cohort 6; the written ones hold 3 + 2 + 0).
+  // The groups only take Trading Desk students (Sales · Groups: Futures A 12, Futures B 8, December cohort 6; the written ones hold 2 + 2 + 0).
   let desk = 0
-  const GROUP_OF_DESK = [...Array(9).fill("Futures A"), ...Array(6).fill("Futures B"), ...Array(6).fill("December cohort")]
+  const GROUP_OF_DESK = [...Array(10).fill("Futures A"), ...Array(6).fill("Futures B"), ...Array(6).fill("December cohort")]
   for (let i = 0; out.length < count; i++) {
     const name = `${FIRST[(i * 7 + Math.floor(r() * 3)) % FIRST.length]} ${LAST[(i * 11 + Math.floor(r() * 5)) % LAST.length]}`
     if (used.has(name)) continue
@@ -48,7 +48,7 @@ export function generatedStudents(existing: Student[], total = 201): Student[] {
     const tier = tiers[out.length] ?? "core"
     const role = roles[out.length] ?? "ok"
     const health: Student["health"] = role === "payment" ? "red" : role === "ok" ? "green" : "amber"
-    const reasonFor = role === "risk" ? ["Rules kept below 70%", "Stuck in Module 2", "Skipped three lives", "No activity for 2 weeks"] : []
+    const reasonFor = role === "risk" ? ["Rules kept below 70%", "Stuck in Module 2", "Skipped three livestreams", "No activity for 2 weeks"] : []
     const invitedDays = 3 + Math.floor(r() * 9)
     const okIdx = role === "ok" ? fine++ : -1
     const active = okIdx >= 0 && (okIdx * 37) % Math.max(1, count - 14) < 78

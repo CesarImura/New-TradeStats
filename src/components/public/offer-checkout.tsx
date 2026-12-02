@@ -15,6 +15,7 @@ import { NOW } from "@/lib/data/schedule"
 import { savePurchase } from "@/lib/data/sales-page"
 import { setStored, useStored } from "@/lib/prototype-store"
 import { cn } from "@/lib/utils"
+import { usePaymentResult } from "@/components/prototype/demo-store"
 import type { Offer } from "@/lib/data/offers"
 
 /**
@@ -70,8 +71,8 @@ function Pay({ link, offer }: { link: OfferLink; offer: Offer }) {
   const [name, setName] = useState(link.name ?? "")
   const [method, setMethod] = useState<"card" | "wallet">("card")
   const [busy, setBusy] = useState(false)
-  // Prototype only: what the payment provider answers. Real payments decide this, not a switch.
-  const [result, setResult] = useState<"paid" | "declined" | "bank">("paid")
+  // What the payment partner answers is chosen in the demo panel, outside the product.
+  const result = usePaymentResult()
   const [error, setError] = useState("")
   const [bank, setBank] = useState(false)
 
@@ -179,20 +180,6 @@ function Pay({ link, offer }: { link: OfferLink; offer: Offer }) {
               <div className="flex h-11 items-center justify-center rounded-md bg-foreground text-sm text-background">Pay with your wallet</div>
             )}
             <span className="text-center text-xs text-muted-foreground">The payment provider&apos;s secure form appears here.</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Prototype · what the payment returns</span>
-            {(
-              [
-                ["paid", "Paid"],
-                ["declined", "Card declined"],
-                ["bank", "Bank asks to confirm"],
-              ] as const
-            ).map(([r, label]) => (
-              <button key={r} type="button" aria-pressed={result === r} onClick={() => (setResult(r), setError(""))} className={cn("rounded-full border px-2.5 py-1", result === r ? "border-foreground text-foreground" : "hover:text-foreground")}>
-                {label}
-              </button>
-            ))}
           </div>
         </section>
       </div>

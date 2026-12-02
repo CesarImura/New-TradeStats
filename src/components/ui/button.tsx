@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
+import { cloneElement, isValidElement } from "react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -43,14 +44,23 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  render,
+  nativeButton,
+  children,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  const classes = cn(buttonVariants({ variant, size, className }))
+  // A button that renders a link stays a link: Base UI would give a non-native element role="button", which takes the link out of
+  // the screen reader's list of links. The same classes go straight onto the anchor; like any link it activates on Enter only.
+  if (nativeButton === false && isValidElement<Record<string, unknown> & { className?: string }>(render) && render.props.href !== undefined) {
+    const { disabled, ...rest } = props
+    // A disabled link looks and acts like a disabled button: not clickable, same dimming (`disabled:` styles only match real buttons).
+    return cloneElement(render, { "data-slot": "button", className: cn(classes, disabled && "pointer-events-none opacity-50", render.props.className), ...(disabled ? { "aria-disabled": true, tabIndex: -1 } : null), ...rest }, children)
+  }
   return (
-    <ButtonPrimitive
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+    <ButtonPrimitive data-slot="button" className={classes} render={render} nativeButton={nativeButton} {...props}>
+      {children}
+    </ButtonPrimitive>
   )
 }
 

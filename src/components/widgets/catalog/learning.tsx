@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button"
 import { useViewerTier } from "@/lib/data/access"
 import { canAccess, courseStats, openLessons, resumeLesson, studentCourses, useCatalog, useProgress, type Course, type Progress } from "@/lib/data/learning"
 import { DEMO_STUDENT } from "@/lib/data/sample"
+import { NOW as PROTOTYPE_NOW } from "@/lib/data/schedule"
 import { cn } from "@/lib/utils"
 import { useFrame, useMore } from "../parts/frame"
 import { ACCENT, GROW_ROWS, TYPE, series } from "../parts/tokens"
 import { Drop } from "../parts/card"
 import { Chip, GREY, Label, Num, WCard, useFigureFont, useChartStyle } from "../parts/anatomy"
 import { Axis, HatchBar, Legend, Rule, TickBar, Timeline } from "../parts/visuals"
-import { Cover, WidgetEmpty, inWords, useEmpty, type WidgetProps } from "../parts/shared"
+import { picFor } from "@/lib/data/art"
+import { Cover, Fill, WidgetEmpty, inWords, useEmpty, type WidgetProps } from "../parts/shared"
 import { Artwork, MEDIA_FG, MediaCard, MediaProgress } from "../parts/layouts"
 
 const link = (p: string) => ({ nativeButton: false as const, render: <Link href={p} /> })
@@ -35,15 +37,15 @@ function useLearning() {
   return { courses, open, current, progress, tier, needs }
 }
 
-/** Prototype "today" is Monday 10 November 2025, 22:00: unlocks are dated "Thu 13 Nov" in the catalogue. */
-const NOW = Date.UTC(2025, 10, 10, 22)
+/** Prototype "today" is the calendar's clock (Wednesday 12 November 2025): unlocks are dated "Thu 13 Nov" in the catalogue. */
+const NOW_MS = PROTOTYPE_NOW.getTime()
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 /** Hours until a date like "Thu 13 Nov", or null if it can't be read. */
 function hoursUntil(date: string) {
   const m = /(\d{1,2})\s+([A-Za-z]{3})/.exec(date)
   const month = m ? MONTHS.indexOf(m[2][0].toUpperCase() + m[2].slice(1, 3).toLowerCase()) : -1
   if (!m || month < 0) return null
-  return Math.max(0, Math.round((Date.UTC(2025, month, Number(m[1])) - NOW) / 36e5))
+  return Math.max(0, Math.round((new Date(2025, month, Number(m[1])).getTime() - NOW_MS) / 36e5))
 }
 /** What opens next: scheduled lessons in the catalogue, grouped by module and date, soonest first. */
 function unlocksOf(courses: Course[]) {
@@ -199,10 +201,10 @@ export function ContinueLesson({ variant = "progress", props }: WidgetProps) {
   if (variant === "cover") {
     return (
       <WCard icon={PlayCircle} title="Continue lesson" meta={meta} chip={chip} bodyClassName="@[26rem]:flex-row @[26rem]:items-stretch @[26rem]:gap-4">
-        <Cover color={series(course.color)} label={course.title} className="hidden min-h-16 @[26rem]:block @[26rem]:w-[42%] @[26rem]:max-w-64 @[26rem]:shrink-0" />
+        <Cover color={series(course.color)} label={course.title} pic={picFor(course, "wide")} className="hidden min-h-16 @[26rem]:block @[26rem]:w-[42%] @[26rem]:max-w-64 @[26rem]:shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Cover color={series(course.color)} className="hidden h-10 w-14 shrink-0 @[16rem]:block @[26rem]:hidden" />
+            <Cover color={series(course.color)} pic={picFor(course, "wide")} className="hidden h-10 w-14 shrink-0 @[16rem]:block @[26rem]:hidden" />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <Label className="truncate">
                 {label} · {next.lesson.minutes} min
@@ -224,7 +226,7 @@ export function ContinueLesson({ variant = "progress", props }: WidgetProps) {
   if (variant === "media") {
     return (
       <MediaCard
-        image={<Artwork />}
+        image={next.lesson.thumbnail ? <Fill pic={{ src: next.lesson.thumbnail, ...next.lesson.thumbnailFocus }} /> : <Artwork />}
         kicker={`${label} · Module ${mi + 1}`}
         aside={standard ? <span className="text-[0.6875rem] leading-4 tabular-nums">{next.lesson.minutes} min</span> : undefined}
         title={next.lesson.title}

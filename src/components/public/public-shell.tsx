@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCoach } from "@/components/coach/coach-provider"
 import { CoachLogo } from "@/components/coach/coach-logo"
+import { PreviewPicker } from "@/components/student/preview-picker"
 import { Button } from "@/components/ui/button"
 import { isJoinPath, joinTheme } from "@/lib/data/join"
 import { LEGAL } from "@/lib/data/people"
@@ -17,7 +18,7 @@ const SCREEN_OF: Record<string, "login" | "signup" | "subscribe"> = { login: "lo
 
 /** The coach's public pages: their logo, a log-in link and the legal footer. Nothing of ours shows. */
 export function PublicShell({ children }: { children: React.ReactNode }) {
-  const { coach, base, theme } = useCoach()
+  const { coach, base, theme, preview } = useCoach()
   const path = usePathname()
   // Checkout, account and onboarding keep people on task: no menu, just the logo.
   const focused = path !== base && !path.startsWith(`${base}/legal`)
@@ -38,6 +39,8 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           {shown.background === "image" && <div className="absolute inset-0 bg-background" style={{ opacity: dimOf(shown) / 100 }} />}
         </div>
       )}
+      {/* Inside the editor's preview frame a click only selects: links and buttons do nothing (the Join and Course previews are public pages). */}
+      {preview && <PreviewPicker />}
       <header className={cn("z-20 border-b bg-background/85 backdrop-blur", !focused && "sticky top-0")}>
         <div className="mx-auto flex h-16 max-w-[1180px] items-center gap-4 px-4 sm:px-6">
           <Link href={base} className="min-w-0">

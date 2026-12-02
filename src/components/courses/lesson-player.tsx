@@ -5,8 +5,7 @@ import { Captions, Lock, Maximize, Pause, Play, RotateCcw, RotateCw } from "@/co
 import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
-import { series } from "@/components/widgets/parts/tokens"
-import { Cover } from "@/components/widgets/parts/shared"
+import { LessonArt } from "@/components/art/course-art"
 import { fmtTime, type Course, type Lesson } from "@/lib/data/learning"
 import { cn } from "@/lib/utils"
 import { link, toSec } from "./lesson-utils"
@@ -17,6 +16,7 @@ import { link, toSec } from "./lesson-utils"
 export function Player({
   lesson,
   color,
+  number,
   t,
   setT,
   autoPlay,
@@ -24,6 +24,8 @@ export function Player({
 }: {
   lesson: Lesson
   color: number
+  /** The lesson's place in the course, for the "LESSON 04" on its picture. */
+  number?: number
   t: number
   setT: React.Dispatch<React.SetStateAction<number>>
   autoPlay: boolean
@@ -76,7 +78,8 @@ export function Player({
   return (
     <div className="group/player relative overflow-hidden rounded-(--radius) bg-black text-white select-none" style={{ boxShadow: "var(--card-shadow)" }}>
       <button className="relative block aspect-video w-full" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause" : "Play"}>
-        <Cover color={series(color)} className="absolute inset-0 rounded-none" />
+        {/* The lesson's own thumbnail (the coach's picture or the generated one), with its number and title until it plays. */}
+        <LessonArt lesson={lesson} course={{ id: lesson.id, color }} play={false} text={playing ? undefined : { eyebrow: number ? `LESSON ${String(number).padStart(2, "0")}` : undefined, title: lesson.title }} className="absolute inset-0" />
         <div className={cn("absolute inset-0 bg-black/30 transition-opacity", playing && "opacity-0")} />
         {!playing && (
           <span className="absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-white/90 text-black shadow-lg transition-transform group-hover/player:scale-105">
@@ -155,7 +158,7 @@ export function LockedPlayer({ course, lesson, reason, gate, onUpgrade }: { cour
   const tier = coach.tiers.find((t) => course.tiers.includes(t.id))
   return (
     <div className="relative grid aspect-video place-items-center overflow-hidden rounded-(--radius) text-center text-white" style={{ boxShadow: "var(--card-shadow)" }}>
-      <Cover color={series(course.color)} className="absolute inset-0 rounded-none" />
+      <LessonArt lesson={lesson} course={course} play={false} className="absolute inset-0" />
       <div className="absolute inset-0 bg-black/55" />
       <div className="relative grid max-w-sm justify-items-center gap-3 px-6">
         <Lock className="size-7" />

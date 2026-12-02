@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./admin-tokens.css";
+@import "./admin-effects.css";
 
 /* `.light` marks a light coach preview inside the dark admin. */
 @custom-variant dark (&:is(.dark *):not(:is(.light, .light *)));
@@ -430,3 +431,100 @@ select:not([multiple]):not([size]):is(.dark *):not(:is(.light, .light *)) {
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* The generated cover of a course, lesson or file with no picture (components/art/generated-art.tsx; Figma Admin / Cover
+   and Admin / Lesson thumb). data-series is the course colour: 0 Orange, 1 Sky, 2 Violet, 3 Green, 4 Rose.
+   data-tone="dark" and "light" are the fixed Figma looks (the admin asks for dark), drawn from the cover tokens in
+   admin-tokens.css. data-tone="auto" is the student side: it follows the coach's theme (the Editor's settings): the page
+   and text colours, the brand series palette (--s1 to --s5), the heading, body and label fonts, the label style and the
+   chip corners; dark or light with the page (.dark). */
+.course-art {
+  --art-bg: var(--admin-component-course-cover-light-bg);
+  --art-ink: var(--admin-component-course-cover-light-ink);
+  --art-sub: var(--admin-component-course-cover-light-subtitle);
+  --art-chip-bg: var(--admin-component-course-cover-light-chip-bg);
+  --art-chip-bd: var(--admin-component-course-cover-light-chip-border);
+  --art-edge: var(--admin-component-course-cover-light-chip-border);
+  --art-glow: var(--art-glow-l);
+  --art-line: var(--art-ink);
+  --art-eyebrow: var(--art-sub);
+  --art-smoke-a: 0.7; --art-smoke-b: 0.45; --art-smoke-c: 0.16; --art-grain: 0.5; --art-grid: 0.05;
+  --art-wick: 0.4; --art-body: 0.55; --art-level: 0.22; --art-cross: 0.16; --art-ring: 0.55;
+  --art-weak: 0.05; --art-mid: 0.09; --art-strong: 0.15; --art-idx: 0.24;
+  container-type: inline-size;
+  background: var(--art-bg);
+  color: var(--art-ink);
+  box-shadow: inset 0 0 0 1px var(--art-edge);
+}
+.course-art[data-tone="dark"],
+.course-art[data-tone="auto"]:is(.dark *):not(:is(.light, .light *)) {
+  --art-smoke-a: 0.52; --art-smoke-b: 0.32; --art-smoke-c: 0.1; --art-grain: 0.42; --art-grid: 0.035;
+  --art-wick: 0.45; --art-body: 0.6; --art-level: 0.24; --art-cross: 0.18; --art-ring: 0.55;
+  --art-weak: 0.07; --art-mid: 0.15; --art-strong: 0.26; --art-idx: 0.38;
+  --art-line: var(--art-accent);
+}
+.course-art[data-tone="dark"] {
+  --art-bg: var(--admin-component-course-cover-bg);
+  --art-ink: var(--admin-color-text-primary);
+  --art-sub: var(--admin-component-course-cover-subtitle);
+  --art-chip-bg: var(--admin-component-course-cover-overlay);
+  --art-chip-bd: var(--admin-color-border-default);
+  --art-edge: var(--admin-color-border-subtle);
+  --art-glow: var(--art-glow-d);
+  --art-eyebrow: var(--art-accent);
+}
+.course-art[data-series="0"] { --art-glow-d: var(--admin-component-course-cover-foundations-glow); --art-glow-l: var(--admin-component-course-cover-light-foundations-glow); --art-accent: var(--admin-component-course-cover-foundations-accent); }
+.course-art[data-series="1"] { --art-glow-d: var(--admin-component-course-cover-playbook-glow); --art-glow-l: var(--admin-component-course-cover-light-playbook-glow); --art-accent: var(--admin-component-course-cover-playbook-accent); }
+.course-art[data-series="2"] { --art-glow-d: var(--admin-component-course-cover-psychology-glow); --art-glow-l: var(--admin-component-course-cover-light-psychology-glow); --art-accent: var(--admin-component-course-cover-psychology-accent); }
+.course-art[data-series="3"] { --art-glow-d: var(--admin-component-course-cover-breakdowns-glow); --art-glow-l: var(--admin-component-course-cover-light-breakdowns-glow); --art-accent: var(--admin-component-course-cover-breakdowns-accent); }
+.course-art[data-series="4"] { --art-glow-d: var(--admin-component-course-cover-risk-lab-glow); --art-glow-l: var(--admin-component-course-cover-light-risk-lab-glow); --art-accent: var(--admin-component-course-cover-risk-lab-accent); }
+/* Student side: the coach's theme. The series colours are the theme's own palette (a ramp from the brand), never a rainbow. */
+.course-art[data-tone="auto"] {
+  --art-bg: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --art-ink: var(--foreground);
+  --art-sub: var(--muted-foreground);
+  --art-chip-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --art-chip-bd: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --art-edge: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --art-accent: var(--art-series);
+  --art-glow: color-mix(in oklab, var(--art-series) 45%, transparent);
+  --art-eyebrow: var(--brand-text, var(--art-series));
+}
+.course-art[data-tone="auto"][data-series="0"] { --art-series: var(--s1, var(--primary)); }
+.course-art[data-tone="auto"][data-series="1"] { --art-series: var(--s2, var(--primary)); }
+.course-art[data-tone="auto"][data-series="2"] { --art-series: var(--s3, var(--primary)); }
+.course-art[data-tone="auto"][data-series="3"] { --art-series: var(--s4, var(--primary)); }
+.course-art[data-tone="auto"][data-series="4"] { --art-series: var(--s5, var(--primary)); }
+.course-art[data-tone="auto"] .course-art-title { font-family: var(--font-heading); font-weight: var(--coach-heading-weight, 500); }
+.course-art[data-tone="auto"] .course-art-subtitle { font-family: var(--font-sans); }
+.course-art[data-tone="auto"] :is(.course-art-eyebrow, .course-art-chip) { font-family: var(--font-label); text-transform: var(--label-transform, none); letter-spacing: var(--label-tracking, 0); }
+.course-art[data-tone="auto"] .course-art-eyebrow { font-size: var(--label-size, 0.6875rem); }
+.course-art[data-tone="auto"] .course-art-chip { border-radius: var(--r-chip, 9999px); }
+/* The smoke: three soft ellipses of the series colour, blurred wide so there is no edge (blur grows with the cover). */
+.course-art-smoke { position: absolute; border-radius: 50%; background: var(--art-glow); filter: blur(clamp(5px, 17cqw, 100px)); pointer-events: none; }
+.course-art-smoke[data-spot="a"] { left: 55%; top: -46%; width: 70%; height: 114%; opacity: var(--art-smoke-a); }
+.course-art-smoke[data-spot="b"] { left: -23%; top: 59%; width: 59%; height: 75%; opacity: var(--art-smoke-b); }
+.course-art-smoke[data-spot="c"] { left: 33%; top: 21%; width: 50%; height: 61%; opacity: var(--art-smoke-c); }
+.course-art-grain { position: absolute; inset: 0; background-size: 96px 96px; mix-blend-mode: soft-light; opacity: var(--art-grain); pointer-events: none; }
+/* A soft veil of the cover colour on the side with the words, so they read over the drawing. */
+.course-art-veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, color-mix(in oklab, var(--art-bg) 82%, transparent) 0%, color-mix(in oklab, var(--art-bg) 50%, transparent) 35%, color-mix(in oklab, var(--art-bg) 12%, transparent) 70%, transparent 100%); }
+.course-art-veil[data-top] { background: linear-gradient(to bottom, color-mix(in oklab, var(--art-bg) 82%, transparent) 0%, color-mix(in oklab, var(--art-bg) 50%, transparent) 35%, color-mix(in oklab, var(--art-bg) 12%, transparent) 70%, transparent 100%); }
+/* Words over a picture of the coach (any light or busy picture): always white on a dark veil from the top, whatever the theme. Measured 24/11: 4.0 and 2.2 without it, on a white picture. */
+.course-art[data-over] { --art-ink: #fff; --art-eyebrow: rgb(255 255 255 / 0.8); --art-sub: rgb(255 255 255 / 0.8); }
+.course-art[data-over] .course-art-veil { background: linear-gradient(to bottom, rgb(0 0 0 / 0.74) 0%, rgb(0 0 0 / 0.52) 42%, rgb(0 0 0 / 0.14) 78%, transparent 100%); }
+.course-art-text { position: absolute; left: 6.2cqw; bottom: 6.2cqw; display: grid; gap: 4px; max-width: 46%; }
+.course-art-text[data-top] { top: 7cqw; bottom: auto; max-width: calc(100% - 14cqw); }
+.course-art-eyebrow { font-size: 11px; line-height: 1.4; letter-spacing: 0.01em; color: var(--art-eyebrow); }
+.course-art[data-format="lesson"] .course-art-title { font-size: clamp(15px, 4.6cqw, 24px); }
+.course-art-title { font-size: clamp(16px, 5.4cqw, 32px); line-height: 1.1; letter-spacing: -0.01em; color: var(--art-ink); }
+.course-art-subtitle { font-size: clamp(11px, 2.7cqw, 14px); line-height: 1.4; color: var(--art-sub); }
+.course-art-chip { position: absolute; right: 6.2cqw; top: 5cqw; padding: 4px 10px; border-radius: 9999px; font-size: 11px; line-height: 1.4; color: var(--art-ink); background: var(--art-chip-bg); border: 1px solid var(--art-chip-bd); backdrop-filter: blur(12px); }
+.course-art-chip[data-at="br"] { top: auto; bottom: 5cqw; }
+.course-art-play { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; border-radius: 9999px; color: var(--art-ink); background: var(--art-chip-bg); border: 1px solid var(--art-chip-bd); backdrop-filter: blur(12px); }
+
+
+
+
+
+
+

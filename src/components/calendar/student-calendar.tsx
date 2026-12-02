@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState } from "react"
+import { useRouter } from "next/navigation"
 import { addDays, addMinutes, differenceInMinutes, format, isSameDay } from "date-fns"
 import { Bell, CalendarPlus, CalendarX, Clock, Lock, Play, Radio, TriangleAlert, Users, Video } from "@/components/icons"
 import { toast } from "@/lib/toast"
@@ -33,6 +34,7 @@ import {
   type ItemKind,
 } from "@/lib/data/schedule"
 import { DEMO_STUDENT } from "@/lib/data/sample"
+import { streamItems, useLivestreams } from "@/lib/data/livestreams"
 import { cn } from "@/lib/utils"
 import { CalendarSurface, type EventStyle, type View } from "./calendar-surface"
 import { OwnTitle } from "@/components/student/own-title"
@@ -73,7 +75,9 @@ const RANGE = { from: addDays(NOW, -45), to: addDays(NOW, 75) }
 
 /** STU-06 calendar with STU-07 event, STU-08 booking, STU-09 news detail and STU-27 my bookings. */
 export function StudentCalendar({ props = {} }: { props?: Record<string, string | boolean> } = {}) {
-  const { coach } = useCoach()
+  const { coach, base } = useCoach()
+  const router = useRouter()
+  const streams = useLivestreams(coach)
   const colors = PALETTES[(props.colors as string) ?? "shades"] ?? STUDENT_COLORS
   const opens = ((props.open as string) ?? "tray") as Opens
   const eventStyle = ((props.style as string) ?? "tinted") as EventStyle
@@ -94,7 +98,9 @@ export function StudentCalendar({ props = {} }: { props?: Record<string, string 
   const [open, setOpen] = useState<Item | null>(null)
   const [booking, setBooking] = useState<{ replace?: Booking } | null>(null)
 
-  const all = itemsBetween(schedule, RANGE.from, RANGE.to, { bookings: studentName })
+  // The livestreams the coach put on the calendar ("Calendar and Live page") show here too; opening one goes to its page (the lock and the upgrade live there).
+  const own = itemsBetween(schedule, RANGE.from, RANGE.to, { bookings: studentName })
+  const all = [...own, ...streamItems(streams, own, RANGE.from, RANGE.to)].sort((a, b) => +a.start - +b.start)
   const items = all.filter((i) => !hidden.includes(i.kind))
   const liveNow = all.find((i) => isLiveNow(i) && i.kind === "live")
   const allowance = schedule.availability.perMonth[tier ?? ""] ?? 0
@@ -153,6 +159,7 @@ export function StudentCalendar({ props = {} }: { props?: Record<string, string 
             cursor={cursor}
             onCursor={setCursor}
             onSelect={(i, el) => {
+              if (i.stream) return router.push(`${base}/live/${i.stream.id}`)
               setAnchor(el ?? null)
               setOpen(i)
             }}

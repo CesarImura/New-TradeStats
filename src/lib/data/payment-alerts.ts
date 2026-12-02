@@ -1,7 +1,8 @@
 /**
  * The payments that need the coach (Figma Sales · 01 "Payment alerts", Overview · 01h "Needs you today"). One list for every place that shows it:
  * the card and drawer in Sales, the summary row and drawer in Overview and the count on Students, so the numbers always match.
- * Sample data of the prototype; the list is sorted by urgency (a dispute first, then failures, then payments being retried).
+ * Transactions and the student profile read the same list (Gustavo, 25/11: these alerts are the truth).
+ * Sample data; the list is sorted by urgency (a dispute first, then failures, then payments being retried).
  */
 
 export type AlertKind = "dispute" | "failed" | "retrying"
@@ -20,17 +21,22 @@ export type PaymentAlert = {
   /** Amount, reason and what happens next: the drawer's detail line. */
   detail: string
   actions: AlertAction[]
+  /** When a payment still being retried is tried again, as the profile says it. */
+  nextRetry?: string
 }
 
 export const PAYMENT_ALERTS: PaymentAlert[] = [
   { id: "jonas", who: "Jonas Weber", initials: "JW", kind: "dispute", what: "Gold · dispute opened 12 Nov", plan: "Gold", amount: 1500, detail: "€1,500 · Product not as described · respond by 5 Dec", actions: ["Answer the dispute", "View payment"] },
   { id: "priya", who: "Priya Nair", initials: "PN", kind: "failed", what: "Silver · instalment 2 of 2", plan: "Silver", amount: 1200, detail: "€1,200 · Card declined · 3 attempts · retries stopped", actions: ["Send payment link", "Pause access", "Remove student"] },
   { id: "tom", who: "Tom Okafor", initials: "TO", kind: "failed", what: "Trading Desk · monthly", plan: "Trading Desk", amount: 129, detail: "€129 · Insufficient funds · 3 attempts · retries stopped", actions: ["Send payment link", "Pause access"] },
-  { id: "alex", who: "Alex Moreau", initials: "AM", kind: "retrying", what: "Inner Circle · monthly", plan: "Inner Circle", amount: 49, detail: "€49 · Card declined · attempt 2 of 4 · next retry tonight", actions: ["Retry now", "Send payment link"] },
-  { id: "marco", who: "Marco Bellini", initials: "MB", kind: "retrying", what: "Gold · instalment 3 of 4", plan: "Gold", amount: 1500, detail: "€1,500 · Card declined · attempt 1 of 4 · next retry 25 Nov", actions: ["Retry now", "Send payment link", "Pause access"] },
+  { id: "alex", who: "Alex Moreau", initials: "AM", kind: "retrying", what: "Inner Circle · monthly", plan: "Inner Circle", amount: 49, detail: "€49 · Card declined · attempt 2 of 4 · next retry tonight", nextRetry: "tonight", actions: ["Retry now", "Send payment link"] },
+  { id: "marco", who: "Marco Bellini", initials: "MB", kind: "retrying", what: "Gold · instalment 3 of 4", plan: "Gold", amount: 1500, detail: "€1,500 · Card declined · attempt 1 of 4 · next retry 25 Nov", nextRetry: "Tue 25 Nov", actions: ["Retry now", "Send payment link", "Pause access"] },
 ]
 
 export const NO_ALERTS: PaymentAlert[] = []
+
+/** The alert about one person, by name. */
+export const alertFor = (who: string) => PAYMENT_ALERTS.find((a) => a.who === who)
 
 /** What is at risk across the list (the drawer's subtitle). */
 export const alertsAtRisk = (list: PaymentAlert[]) => list.reduce((n, a) => n + a.amount, 0)

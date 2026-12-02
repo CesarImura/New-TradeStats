@@ -6,8 +6,8 @@ import { fontVariables } from "@/lib/fonts"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "Traderhub · Coach platform · Prototype",
-  description: "Clickable prototype of the white-label coach platform.",
+  title: "TradeHub · Coach platform",
+  description: "White-label coach platform.",
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
