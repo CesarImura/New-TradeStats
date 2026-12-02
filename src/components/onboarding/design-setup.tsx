@@ -201,7 +201,7 @@ function BrandStep({ community, coach, theme, change, onNext, onTyping }: { comm
   }
 
   return (
-    <StepCard title="Your brand" text="Add your logo and pick a colour. You can change all of this, and much more, later in the design editor." next={onNext} disabled={name.trim().length < 2}>
+    <StepCard title="Your brand" text="Add your logo and pick a colour. You can change all of this later in the design editor." next={onNext} disabled={name.trim().length < 2}>
       <AdminField label="Platform name" error={name.trim().length < 2 ? "Give your platform a name." : undefined}>
         {(f) => (
           <span className="relative block">
@@ -225,7 +225,7 @@ function BrandStep({ community, coach, theme, change, onNext, onTyping }: { comm
           <div className="flex min-w-0 flex-col items-start gap-1.5">
             <div className="flex items-center gap-1">
               <AdminButton type="button" hierarchy="secondary" size="sm" onClick={() => file.current?.click()}>
-                <Plus /> {coach.logo ? "Replace logo" : "Upload logo"}
+                {coach.logo ? "Replace logo" : "Upload logo"} <Plus />
               </AdminButton>
               {coach.logo && (
                 <AdminButton type="button" hierarchy="ghost" size="sm" iconOnly aria-label="Remove logo" onClick={() => change({ content: { logo: undefined } }, "logo")}>

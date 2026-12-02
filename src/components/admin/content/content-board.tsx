@@ -11,6 +11,7 @@ import {
   BookOpen,
   Copy,
   Eye,
+  ImagePlus,
   MoreHorizontal,
   Pencil,
   PlayLine,
@@ -23,7 +24,8 @@ import { useCoach } from "@/components/coach/coach-provider"
 import { Checkbox } from "@/components/ui/checkbox"
 import { PageHeader } from "../kit"
 import { AdminButton, AdminFilter, AdminSearch, AdminTable, AdminTableFooter, AdminTableHead, AdminTabs, AdminTd, AdminTh, AdminToolbar, AdminTr, AdminViewToggle, CellDot, CellStack, EmptyState, MediaCard, MediaCardStatus, StatPanel, Tag } from "../ui"
-import { CourseCover, type Upload as VideoUpload } from "./course-parts"
+import { NOW } from "@/lib/data/schedule"
+import { CourseCover, copyOfCourse, dayOf, restoreCourse, type Upload as VideoUpload } from "./course-parts"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,9 +33,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { STATUS_LABEL, allLessons, isSampleCourse, readyForLaunch, saveCatalog, uid, useCatalog, type Catalog, type Course, type Status } from "@/lib/data/learning"
+import { STATUS_LABEL, allLessons, isSampleCourse, readyForLaunch, saveCatalog, useCatalog, type Catalog, type Course, type Status } from "@/lib/data/learning"
 import { cn } from "@/lib/utils"
-import { useTiers } from "@/lib/data/access"
+import { isOfferOnly, useTiers } from "@/lib/data/access"
 import { NewCourse } from "./new-course"
 import { useAllUploads } from "./upload-store"
 import { SampleNotice, SetupTip, useWizardCommunity } from "../setup-checklist"
@@ -55,7 +57,7 @@ const attentionOf = (c: Course, prelaunch = false, uploads: VideoUpload[] = []):
   const waiting = allLessons(c).filter((l) => l.status === "draft" || !l.video).length
   return c.status === "published" && waiting ? { tone: "warning", text: `${waiting} ${waiting === 1 ? "lesson isn't" : "lessons aren't"} ready`, action: "Review" } : null
 }
-const accessOf = (c: Course, tiers: { id: string; name: string }[]) => (c.soldSeparately ? "Sold on its own" : c.tiers.length ? tiers.filter((t) => c.tiers.includes(t.id)).map((t) => t.name).join(", ") || "No tier yet" : tiers.length ? "All tiers" : "No tier yet")
+const accessOf = (c: Course, tiers: { id: string; name: string; cadence?: string }[]) => (c.soldSeparately ? "Sold on its own" : c.tiers.length ? tiers.filter((t) => c.tiers.includes(t.id) && !isOfferOnly(t)).map((t) => t.name).join(", ") || "No tier yet" : tiers.length ? "All tiers" : "No tier yet")
 /** "1 lesson", "3 lessons". */
 const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`
 
@@ -113,33 +115,53 @@ export function ContentBoard() {
     router.replace(`${base}/content/${id}?sample=${sampleMode}`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sampleMode])
+  // The subtitle counts what the All tab shows: archived courses are out of both (Figma Content 01: "5 courses · 21 lessons" over All 5).
+  const shown = catalog.courses.filter((c) => c.status !== "archived")
   const inFilter = (c: Course, f: Filter) => (f === "all" ? c.status !== "archived" : f === "attention" ? needsAttention(c) : c.status === f)
   const count = (f: Filter) => catalog.courses.filter((c) => inFilter(c, f)).length
   const list = catalog.courses
-    .filter((c) => inFilter(c, filter) && (tierSel === "all" || !c.tiers.length || c.tiers.includes(tierSel)) && `${c.title} ${c.tagline}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((c) => inFilter(c, filter) && (tierSel === "all" || !c.tiers.length || c.tiers.includes(tierSel)) && [c.title, c.tagline, ...allLessons(c).map((l) => l.title)].some((text) => text.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => (sort === "name" ? a.title.localeCompare(b.title) : 0))
+  // The Course tour's "Open your course" points at the newest course in sight, in the grid or in the table.
+  const tourId = [...catalog.courses].reverse().find((c) => list.some((x) => x.id === c.id))?.id
 
   const setStatus = (id: string, status: Status) => {
-    edit((c) => ({ ...c, courses: c.courses.map((x) => (x.id === id ? { ...x, status } : x)) }))
+    // Videos still going up (or failed) block publishing, as in the course's Review and publish: say so instead of publishing around it.
+    if (status === "published" && (uploads.get(id) ?? []).some((u) => u.phase !== "ready")) {
+      const title = catalog.courses.find((c) => c.id === id)?.title
+      return void toast.error(`${title ?? "This course"} still has videos uploading. Open it to review and publish.`)
+    }
+    edit((c) => ({ ...c, courses: c.courses.map((x) => (x.id === id ? { ...x, status, ...(status === "published" ? { publishedOn: dayOf(NOW) } : {}) } : x)) }))
     toast(status === "archived" ? "Archived. Students no longer see it; progress is kept." : status === "published" ? "Published. Students with access see it now." : "Moved to drafts.")
   }
-  const duplicate = (course: Course) => {
-    const copy: Course = {
-      ...structuredClone(course),
-      id: uid("c"),
-      title: `${course.title} (copy)`,
-      status: "draft",
-      modules: course.modules.map((m) => ({ ...m, id: uid("m"), lessons: m.lessons.map((l) => ({ ...structuredClone(l), id: uid("l"), status: "draft" as const })) })),
+  /** Publish or archive the selected rows: only those it changes, one message for the lot, and one Undo. */
+  const bulk = (status: "published" | "archived") => {
+    const rows = catalog.courses.filter((c) => picked.includes(c.id))
+    const busy = (c: Course) => (uploads.get(c.id) ?? []).some((u) => u.phase !== "ready")
+    const eligible = rows.filter((c) => (status === "published" ? c.status !== "published" && c.status !== "archived" && !busy(c) : c.status !== "archived"))
+    if (!eligible.length) {
+      return void toast.error(status === "archived" ? "These courses are already archived." : rows.some((c) => c.status !== "published" && c.status !== "archived" && busy(c)) ? "Videos are still uploading. Open the course to review and publish." : "Nothing to publish. Published and archived courses stay as they are.")
     }
+    const ids = new Set(eligible.map((c) => c.id))
+    edit((c) => ({ ...c, courses: c.courses.map((x) => (ids.has(x.id) ? { ...x, status, ...(status === "published" ? { publishedOn: dayOf(NOW) } : {}) } : x)) }))
+    const skipped = rows.length - eligible.length
+    toast(`${plural(eligible.length, "course")} ${status}.${skipped ? ` ${plural(skipped, "course")} left unchanged.` : ""}`, {
+      action: { label: "Undo", onClick: () => edit((c) => ({ ...c, courses: c.courses.map((x) => { const was = eligible.find((e) => e.id === x.id); return was ? { ...x, status: was.status, publishedOn: was.publishedOn } : x }) })) },
+    })
+    setPicked([])
+  }
+  const duplicate = (course: Course) => {
+    const copy = copyOfCourse(course)
     edit((c) => ({ ...c, courses: [...c.courses, copy] }))
     toast(`Duplicated as a draft: ${copy.title}`)
   }
   const remove = (course: Course) => {
-    const before = catalog
+    const at = catalog.courses.findIndex((x) => x.id === course.id)
     edit((c) => ({ ...c, courses: c.courses.filter((x) => x.id !== course.id) }))
-    toast(`${course.title} deleted.`, { action: { label: "Undo", onClick: () => edit(() => before) } })
+    toast(`${course.title} deleted.`, { action: { label: "Undo", onClick: () => restoreCourse(coach, course, at) } })
   }
 
+  // The course's ⋯ menu (Figma Content 01d): Edit, Edit cover, Preview as student, Duplicate, Publish now, Archive, Delete.
   const menu = (c: Course, hierarchy: "ghost" | "secondary") => (
     <DropdownMenu>
       <DropdownMenuTrigger render={<AdminButton hierarchy={hierarchy} size="md" iconOnly aria-label={`Actions for ${c.title}`} />}>
@@ -148,6 +170,9 @@ export function ContentBoard() {
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={() => router.push(`${base}/content/${c.id}`)}>
           <Pencil /> Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push(`${base}/content/${c.id}?cover=1`)}>
+          <ImagePlus /> Edit cover
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => window.open(`/c/${coach.slug}/courses/${c.id}`, "_blank")} disabled={c.status !== "published"}>
           <Eye /> Preview as student
@@ -170,9 +195,12 @@ export function ContentBoard() {
             <Archive /> Archive
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem variant="destructive" onClick={() => remove(c)}>
-          <Trash2 /> Delete
-        </DropdownMenuItem>
+        {/* Same rule as the course settings: delete only shows on a course without students. */}
+        {(wizard || (c.status !== "published" && c.status !== "archived")) && (
+          <DropdownMenuItem variant="destructive" onClick={() => remove(c)}>
+            <Trash2 /> Delete
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -181,17 +209,17 @@ export function ContentBoard() {
     <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
       <PageHeader
         title="Content"
-        text={catalog.courses.length === 0 ? "No courses yet" : `${catalog.courses.length} ${catalog.courses.length === 1 ? "course" : "courses"} · ${plural(catalog.courses.reduce((n, c) => n + allLessons(c).length, 0), "lesson")}`}
+        text={catalog.courses.length === 0 ? "No courses yet" : `${plural(shown.length, "course")} · ${plural(shown.reduce((n, c) => n + allLessons(c).length, 0), "lesson")}`}
         actions={
           // One primary action per screen: with no courses the empty state's "New course" is the primary one.
           <AdminButton hierarchy={catalog.courses.length === 0 ? "secondary" : undefined} onClick={() => openWizard("blank")}>
-            <Plus /> New course
+            New course <Plus />
           </AdminButton>
         }
       />
       {catalog.courses.length === 0 ? (
         <EmptyState icon={PlayLine} title="Create your first course" description="Start blank, upload a folder of videos or import links. Videos keep uploading while you work."
-          actions={<><AdminButton data-tour="course-new" onClick={() => openWizard("blank")}><Plus /> New course</AdminButton><AdminButton hierarchy="secondary" onClick={() => openWizard("folder")}><Upload /> Upload a folder</AdminButton></>} />
+          actions={<><AdminButton data-tour="course-new" onClick={() => openWizard("blank")}>New course <Plus /></AdminButton><AdminButton hierarchy="secondary" onClick={() => openWizard("folder")}>Upload a folder <Upload /></AdminButton></>} />
       ) : (
         <>
       {/* The sample numbers are for the demo platforms; a platform made at sign-up has no students yet (QA 14/11). */}
@@ -221,7 +249,7 @@ export function ContentBoard() {
         />
         <div className="flex-1" />
         <AdminSearch value={q} onChange={setQ} placeholder="Search courses and lessons" hint="⌘K" className="w-[260px]" />
-        <AdminFilter ariaLabel="Tier" value={tierSel} onValueChange={setTierSel} options={[{ value: "all", label: "All tiers" }, ...coach.tiers.map((t) => ({ value: t.id, label: t.name }))]} />
+        <AdminFilter ariaLabel="Tier" value={tierSel} onValueChange={setTierSel} options={[{ value: "all", label: "All tiers" }, ...coach.tiers.filter((t) => !isOfferOnly(t)).map((t) => ({ value: t.id, label: t.name }))]} />
         <AdminFilter ariaLabel="Sort" value={sort} onValueChange={setSort} options={[{ value: "edited", label: "Last edited" }, { value: "name", label: "Name" }]} />
         <AdminViewToggle value={view} onChange={setView} />
       </AdminToolbar>
@@ -237,8 +265,8 @@ export function ContentBoard() {
                 <>
                   <span className="mr-auto text-a-text">{picked.length} selected</span>
                   {picked.length < list.length && <AdminButton hierarchy="ghost" size="sm" onClick={() => setPicked(list.map((c) => c.id))}>Select all</AdminButton>}
-                  <AdminButton hierarchy="secondary" size="sm" onClick={() => (picked.forEach((id) => setStatus(id, "published")), setPicked([]))}>Publish</AdminButton>
-                  <AdminButton hierarchy="secondary" size="sm" onClick={() => (picked.forEach((id) => setStatus(id, "archived")), setPicked([]))}>Archive</AdminButton>
+                  <AdminButton hierarchy="secondary" size="sm" onClick={() => bulk("published")}>Publish</AdminButton>
+                  <AdminButton hierarchy="secondary" size="sm" onClick={() => bulk("archived")}>Archive</AdminButton>
                   <AdminButton hierarchy="ghost" size="sm" onClick={() => setPicked([])}>Clear</AdminButton>
                 </>
               )}
@@ -263,11 +291,11 @@ export function ContentBoard() {
               const att = attentionOf(c, prelaunch, uploads.get(c.id))
               const on = picked.includes(c.id)
               return (
-                <AdminTr key={c.id} selected={on} onClick={() => router.push(`${base}/content/${c.id}`)}>
+                <AdminTr key={c.id} data-tour={view === "list" && c.id === tourId ? "course-card" : undefined} selected={on} onClick={() => router.push(`${base}/content/${c.id}`)}>
                   <AdminTd>
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="relative h-9 w-14 shrink-0">
-                        <CourseCover course={c} className="size-full rounded-a-sm border border-a-border" />
+                        <CourseCover course={c} format="mini" className="size-full rounded-a-sm border border-a-border" />
                         {/* The selection box sits on the picture: it shows on hover, on focus and once chosen, so the table has no extra column. */}
                         <span onClick={(e) => e.stopPropagation()} className={cn("absolute inset-0 grid place-items-center rounded-a-sm bg-a-scrim opacity-0 transition-opacity duration-200 group-hover/row:opacity-100 focus-within:opacity-100", on && "opacity-100")}>
                           <Checkbox aria-label={`Select ${c.title}`} checked={on} onCheckedChange={(v) => setPicked((p) => (v ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
@@ -306,11 +334,11 @@ export function ContentBoard() {
           const seed = [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0)
           const att = attentionOf(c, prelaunch, uploads.get(c.id))
           return (
-            <MediaCard key={c.id} data-tour={c.id === list[0]?.id ? "course-card" : undefined} onClick={() => router.push(`${base}/content/${c.id}`)} className={cn(c.status === "archived" && "opacity-70")}
+            <MediaCard key={c.id} data-tour={view !== "list" && c.id === tourId ? "course-card" : undefined} onClick={() => router.push(`${base}/content/${c.id}`)} className={cn(c.status === "archived" && "opacity-70")}
               cover={
                 <>
                   <Link href={`${base}/content/${c.id}`} aria-label={c.title} className="absolute inset-0 z-10 outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus" />
-                  <CourseCover course={c} className="size-full">
+                  <CourseCover course={c} format="card" className="size-full">
                     <span className="absolute top-3 left-3 flex h-7 items-center"><StatusTag course={c} prelaunch={prelaunch} cover /></span>
                     {att && <MediaCardStatus tone={att.tone} text={att.text} trailing={att.tone === "locked" ? <span className="inline-flex items-center gap-1.5">{att.action} <ArrowRight className="size-3" /></span> : att.action} />}
                   </CourseCover>

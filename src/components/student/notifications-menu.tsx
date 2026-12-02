@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useCoach } from "@/components/coach/coach-provider"
 import { useCommunityData } from "@/components/admin/kit"
+import { useTiers, useViewerTier } from "@/lib/data/access"
+import { useDownloads } from "@/lib/data/downloads"
 import { useNewPlatform } from "@/components/admin/use-new-platform"
 import { DEFAULT_STUDENT_PREFS, STUDENT_PREFS_KEY, STUDENT_READ_KEY, studentNotices, visibleStudentNotices, type StudentNoticePrefs } from "@/lib/data/student-notifications"
 import { cn } from "@/lib/utils"
@@ -15,7 +17,7 @@ import { cn } from "@/lib/utils"
 const normalize = (v: unknown): StudentNoticePrefs => {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof StudentNoticePrefs, unknown>>
   const pick = (k: Exclude<keyof StudentNoticePrefs, "emailSince">) => (typeof o[k] === "boolean" ? (o[k] as boolean) : DEFAULT_STUDENT_PREFS[k])
-  return { feedback: pick("feedback"), lessons: pick("lessons"), events: pick("events"), community: pick("community"), email: pick("email"), emailSince: typeof o.emailSince === "string" ? o.emailSince : undefined }
+  return { feedback: pick("feedback"), lessons: pick("lessons"), events: pick("events"), community: pick("community"), downloads: pick("downloads"), email: pick("email"), emailSince: typeof o.emailSince === "string" ? o.emailSince : undefined }
 }
 
 /**
@@ -26,12 +28,15 @@ const normalize = (v: unknown): StudentNoticePrefs => {
 export function StudentNotifications() {
   const { coach, base } = useCoach()
   const fresh = useNewPlatform()
+  const files = useDownloads(coach)
+  const tier = useViewerTier(coach)
+  const order = useTiers(coach).map((t) => t.id)
   const [open, setOpen] = useState(false)
   const [stored] = useCommunityData<unknown>(coach.slug, STUDENT_PREFS_KEY, DEFAULT_STUDENT_PREFS)
   const prefs = normalize(stored)
   const [readIds, setReadIds] = useCommunityData<string[]>(coach.slug, STUDENT_READ_KEY, ["s3", "s4"], [])
   const read = new Set(Array.isArray(readIds) ? readIds.filter((x) => typeof x === "string") : [])
-  const list = fresh ? [] : visibleStudentNotices(studentNotices(coach), prefs)
+  const list = fresh ? [] : visibleStudentNotices(studentNotices(coach, files, tier, order), prefs)
   const unread = list.filter((n) => !read.has(n.id)).length
   const markRead = (ids: string[]) => setReadIds([...new Set([...read, ...ids])])
 

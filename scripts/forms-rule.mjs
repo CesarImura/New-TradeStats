@@ -167,7 +167,8 @@ for (const w of widths) {
 
   if (group === "partners-edit") {
     await admin("/admin/northline/partners")
-    const first = page.locator("main").getByRole("button", { name: /Edit|Manage|Settings/ }).first()
+    // Own link ("My broker"): in a catalogue deal only the tiers can change.
+    const first = page.locator("main").getByRole("button", { name: /Edit My broker/ }).first()
     log(w, "edit opener present", (await first.count()) > 0)
     if ((await first.count()) > 0) {
       await first.click()

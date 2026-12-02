@@ -36,12 +36,26 @@ export function PartnersAdmin() {
   // The affiliate settings are a draft until "Save".
   const [draft, setDraft] = useState<Partial<AffiliateProgram>>({})
   const shown: AffiliateProgram = { ...program, ...draft }
-  const dirty = Object.keys(draft).length > 0
+  const dirty = Object.keys(draft).length > 0 && shown.commission >= 1
+  const change = (p: Partial<AffiliateProgram>) => {
+    if (p.on === false) {
+      // Turning the program off is not a draft: it takes effect now, and Undo brings it back (also after a reload).
+      saveAffiliate(coach, { on: false })
+      setDraft({})
+      toast("Affiliate programme is off", { action: { label: "Undo", onClick: () => saveAffiliate(coach, { on: true }) } })
+      return
+    }
+    setDraft((d) => {
+      const next = { ...d, ...p } as Partial<AffiliateProgram>
+      for (const k of Object.keys(next) as (keyof AffiliateProgram)[]) if (next[k] === program[k]) delete next[k]
+      return next
+    })
+  }
   const save = () => {
     if (!dirty) return
     saveAffiliate(coach, draft)
     setDraft({})
-    toast.success("Affiliate program saved")
+    toast.success("Affiliate programme saved")
   }
 
   return (
@@ -54,7 +68,7 @@ export function PartnersAdmin() {
             <>
               <AdminButton onClick={() => setAdding("own")} hierarchy="secondary">Add my own link</AdminButton>
               <AdminButton onClick={() => setAdding("catalogue")}>
-                <Plus /> Add from catalogue
+                Add from catalogue <Plus />
               </AdminButton>
             </>
           ) : shown.on ? (
@@ -68,11 +82,11 @@ export function PartnersAdmin() {
         </Callout>
       )}
       <div className="flex">
-        <AdminTabs label="Partners sections" tabs={[{ id: "offers", label: "Deals", count: offers.length }, { id: "affiliate", label: "Affiliate program" }]} value={tab} onChange={setTab} />
+        <AdminTabs label="Partners sections" tabs={[{ id: "offers", label: "Deals", count: offers.length }, { id: "affiliate", label: "Affiliate programme" }]} value={tab} onChange={setTab} />
       </div>
       <TabPanel value={tab} order={["offers", "affiliate"]}>
       {tab === "offers" && <Offers onAdd={setAdding} />}
-      {tab === "affiliate" && <Affiliates fresh={fresh} program={shown} set={(p) => setDraft((d) => ({ ...d, ...p }))} turnOn={() => (saveAffiliate(coach, { on: true }), setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== "on"))), toast("Affiliate program is on"))} />}
+      {tab === "affiliate" && <Affiliates fresh={fresh} program={shown} set={change} turnOn={() => (saveAffiliate(coach, { on: true }), setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== "on"))), toast("Affiliate programme is on"))} />}
       </TabPanel>
       <CatalogueDialog open={adding === "catalogue"} onClose={() => setAdding(null)} />
       {adding === "own" && <OwnDialog onClose={() => setAdding(null)} />}
@@ -82,6 +96,7 @@ export function PartnersAdmin() {
 
 // ---------- Offers
 
+/** Figma 'Partners · 01 Deals'. */
 function Offers({ onAdd }: { onAdd: (k: "catalogue" | "own") => void }) {
   const { coach } = useCoach()
   const offers = useOffers(coach)
@@ -132,6 +147,7 @@ function Offers({ onAdd }: { onAdd: (k: "catalogue" | "own") => void }) {
   )
 }
 
+/** Figma 'Partners · 02 Add from catalogue'. */
 function CatalogueDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { coach } = useCoach()
   const offers = useOffers(coach)
@@ -155,7 +171,7 @@ function CatalogueDialog({ open, onClose }: { open: boolean; onClose: () => void
           <AdminButton onClick={close}>Done</AdminButton>
         </div>
       }>
-      <AdminSearch value={q} onChange={setQ} placeholder="Search partners" label="Search partners" hint="⌘K" className="h-11 w-full" />
+      <AdminSearch value={q} onChange={setQ} placeholder="Search partners" label="Search partners" className="h-11 w-full" />
       {rows.length === 0 && <p className="py-6 text-center t-body-m text-a-text-2">No partner matches “{q}”.</p>}
       <ul className="flex flex-col gap-2">
         {rows.map((c) => {
@@ -165,7 +181,7 @@ function CatalogueDialog({ open, onClose }: { open: boolean; onClose: () => void
               <Logo name={c.name} kind={c.kind} />
               <span className="grid min-w-0 flex-1">
                 <span className="truncate t-body-m text-a-text">{c.name}</span>
-                <span className="truncate t-caption text-a-text-2">{c.offer}</span>
+                <span className="truncate t-caption text-a-text-2">{c.offer} · {c.commission}</span>
               </span>
               {added ? (
                 <Tag tone="success">Added</Tag>
@@ -182,7 +198,7 @@ function CatalogueDialog({ open, onClose }: { open: boolean; onClose: () => void
   )
 }
 
-/** Add the coach's own affiliate link, or edit any offer (a catalogue offer keeps its tracking link). */
+/** Add the coach's own affiliate link, or edit any offer (a catalogue offer keeps its tracking link). Figma 'Partners · 01d Add my own link'. */
 function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void }) {
   const { coach } = useCoach()
   const tiers = useTiers(coach).filter((t) => !isFreeTier(t))
@@ -193,13 +209,19 @@ function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void
   const [url, setUrl] = useState(item?.url ?? "")
   const [chosen, setChosen] = useState<string[]>(item?.tiers ?? [])
   const fixed = item?.source === "catalogue"
-  const errors = { name: name.trim() ? "" : "Give it a name", offer: offer.trim() ? "" : "Say what the student gets", url: /^https?:\/\/\S+\.\S+/.test(url.trim()) ? "" : "Use a full link, starting with https://" }
+  const [saveError, setSaveError] = useState("")
+  const existing = useOffers(coach)
+  const twin = existing.some((x) => x.id !== item?.id && x.name.trim().toLowerCase() === name.trim().toLowerCase())
+  const errors = { name: !name.trim() ? "Give it a name" : twin ? "You already have a deal with this name" : "", offer: offer.trim() ? "" : "Say what the student gets", url: /^https?:\/\/\S+\.\S+/.test(url.trim()) ? "" : "Use a full link, starting with https://" }
   // Rule (19/11): Add/Save stays disabled until the form is valid, and (editing) until something changed; an empty field never shows an error.
   const bad = Object.values(errors).some(Boolean)
   const changed = !item || name.trim() !== item.name || kind !== item.kind || offer.trim() !== item.offer || (code.trim() || undefined) !== item.code || url.trim() !== item.url || [...chosen].sort().join() !== [...item.tiers].sort().join()
 
   const save = () => {
     if (bad || !changed) return
+    // Simulated failure: a link with "fail" in it can't be saved, so the error and "Try again" can be seen.
+    if (/fail/i.test(url)) return setSaveError("Couldn't save. Check your connection and try again.")
+    setSaveError("")
     const next: PartnerOffer = { id: item?.id ?? `own-${Date.now()}`, name: name.trim(), kind, offer: offer.trim(), code: code.trim() || undefined, url: url.trim(), tiers: chosen, source: item?.source ?? "own", clicks: item?.clicks ?? 0, signups: item?.signups ?? 0, earnings: item?.earnings ?? 0, on: item?.on ?? true }
     saveOffers(coach, (l) => (item ? l.map((x) => (x.id === item.id ? next : x)) : [...l, next]))
     toast(item ? `${next.name} updated` : `${next.name} added`)
@@ -207,8 +229,9 @@ function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void
   }
   const remove = () => {
     if (!item) return
+    const at = existing.findIndex((x) => x.id === item.id)
     saveOffers(coach, (l) => l.filter((x) => x.id !== item.id))
-    toast(`${item.name} removed`, { action: { label: "Undo", onClick: () => saveOffers(coach, (l) => (l.some((x) => x.id === item.id) ? l : [...l, item])) } })
+    toast(`${item.name} removed`, { action: { label: "Undo", onClick: () => saveOffers(coach, (l) => (l.some((x) => x.id === item.id) ? l : [...l.slice(0, at), item, ...l.slice(at)])) } })
     onClose()
   }
 
@@ -217,7 +240,7 @@ function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void
       open
       onOpenChange={(o) => !o && onClose()}
       title={item ? `Edit ${item.name}` : "Add my own link"}
-      subtitle={fixed ? "The tracking link stays as we set it, so your earnings are counted." : "Your own affiliate link, shown to students as a partner offer."}
+      subtitle={fixed ? "Only who gets it can change. The rest stays as we set it, so your earnings are counted." : "Your own affiliate link, shown to students as a partner offer."}
       className="sm:max-w-[560px]"
       bodyClassName="gap-4"
       footer={
@@ -229,26 +252,26 @@ function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void
         </div>
       }>
       <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
-        <AdminField label="Name">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tradeify" disabled={fixed} className={cn(adminControl, "h-11")} />
+        <AdminField label="Name" error={name.trim() ? errors.name || undefined : undefined}>
+          <input value={name} maxLength={40} onChange={(e) => (setName(e.target.value), setSaveError(""))} placeholder="Tradeify" disabled={fixed} className={cn(adminControl, "h-11")} />
         </AdminField>
         <AdminField label="Kind">
-          {() => <AdminSelect ariaLabel="Kind" value={kind} onValueChange={(v) => setKind(v as PartnerKind)} options={PARTNER_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} />}
+          {() => <div inert={fixed} className={fixed ? "opacity-50" : undefined}><AdminSelect ariaLabel="Kind" value={kind} onValueChange={(v) => setKind(v as PartnerKind)} options={PARTNER_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} /></div>}
         </AdminField>
       </div>
       <AdminField label="Deal" hint="What the student gets" >
-        <input value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="20% off the first month" className={cn(adminControl, "h-11")} />
+        <input value={offer} maxLength={80} disabled={fixed} onChange={(e) => setOffer(e.target.value)} placeholder="20% off the first month" className={cn(adminControl, "h-11")} />
       </AdminField>
       <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
         <AdminField label="Code" optional>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ""))} placeholder="MARCO20" className={cn(adminControl, "h-11")} />
+          <input value={code} maxLength={16} disabled={fixed} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))} placeholder="MARCO20" className={cn(adminControl, "h-11")} />
         </AdminField>
         <AdminField label="Link" error={url.trim() ? errors.url || undefined : undefined}>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" disabled={fixed} className={cn(adminControl, "h-11")} />
+          <input value={url} onChange={(e) => (setUrl(e.target.value), setSaveError(""))} placeholder="https://" disabled={fixed} className={cn(adminControl, "h-11")} />
         </AdminField>
       </div>
       <div className="grid gap-2">
-        <span className="t-caption text-a-text">Who sees it unlocked <span className="text-a-text-3">{chosen.length === 0 ? "Everyone" : ""}</span></span>
+        <span className="t-caption text-a-text">Who gets it <span className="text-a-text-3">{chosen.length === 0 ? "Everyone" : ""}</span></span>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {tiers.map((t) => (
             <label key={t.id} className="flex cursor-pointer items-center gap-2.5 t-body-m text-a-text">
@@ -259,6 +282,7 @@ function OwnDialog({ item, onClose }: { item?: PartnerOffer; onClose: () => void
         </div>
         <span className="t-caption text-a-text-3">Leave all unchecked for everyone. Other tiers see it locked.</span>
       </div>
+      {saveError && <Callout tone="danger">{saveError}</Callout>}
     </AdminModal>
   )
 }
@@ -272,15 +296,17 @@ const TOP = [
 ]
 const DAYS = [7, 30, 60, 90].map((d) => ({ value: String(d), label: `${d} days` }))
 
+/** Figma 'Partners · 03 Affiliate program'. */
 function Affiliates({ fresh, program: p, set, turnOn }: { fresh: boolean; program: AffiliateProgram; set: (p: Partial<AffiliateProgram>) => void; turnOn: () => void }) {
+  const [commissionText, setCommissionText] = useState(String(p.commission))
   if (!p.on)
-    return <EmptyState icon={LineChart} title="The program is off" description="Switch it on and every student gets a link to share. You choose the commission." actions={<AdminButton onClick={turnOn}>Turn on the program</AdminButton>} />
+    return <EmptyState icon={LineChart} title="The programme is off" description="Switch it on and every student gets a link to share. You choose the commission." actions={<AdminButton onClick={turnOn}>Turn on the programme</AdminButton>} />
   return (
     <div className="flex flex-col gap-4">
       <StatPanel
         stats={[
           fresh ? { label: "Students sharing", value: 0, delta: "of 0 members" } : { label: "Students sharing", value: 46, delta: "of 199 members" },
-          fresh ? { label: "Clicks · this month", value: 0 } : { label: "Clicks · October", value: "1,204" },
+          fresh ? { label: "Clicks · this month", value: 0 } : { label: "Clicks · this month", value: "1,204" },
           fresh ? { label: "Sign-ups", value: 0 } : { label: "Sign-ups", value: 31, delta: "2.6% of clicks" },
           { label: "Earned by students", value: euro(fresh ? 0 : 1612), delta: "Paid with your platform payout" },
         ]}
@@ -296,10 +322,10 @@ function Affiliates({ fresh, program: p, set, turnOn }: { fresh: boolean; progra
           </label>
           <span className="h-px bg-a-border" aria-hidden />
           <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
-            <AdminField label="Commission percent" hint="Of what the new student pays">
+            <AdminField label="Commission percent" hint="Of what the new student pays" error={p.commission < 1 ? "Use 1 to 100" : undefined}>
               {(f) => (
                 <span className="flex h-11 items-center rounded-a-md border border-a-border-subtle bg-a-field pr-3 transition-colors duration-300 focus-within:border-a-border-focus hover:border-a-border-strong">
-                  <input {...f} type="number" min={1} max={100} value={p.commission} onChange={(e) => set({ commission: Math.min(100, Math.max(0, Math.floor(Number(e.target.value)) || 0)) })} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none" />
+                  <input {...f} type="number" min={1} max={100} inputMode="numeric" value={commissionText} onChange={(e) => { const v = Math.min(100, Math.floor(Number(e.target.value)) || 0); setCommissionText(Number(e.target.value) > 100 ? "100" : e.target.value); set({ commission: v }) }} onBlur={() => setCommissionText(String(p.commission || ""))} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none" />
                   <span aria-hidden className="t-caption text-a-text-3">%</span>
                 </span>
               )}

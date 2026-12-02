@@ -161,7 +161,8 @@ export function AdminMonth({ items, cursor, onSelect, onDay }: { items: Item[]; 
               const list = items.filter((x) => isSameDay(x.start, d))
               return (
                 <div key={+d} onClick={() => onDay(d)} className={cn("flex min-h-28 cursor-pointer flex-col gap-1 border-a-border p-1.5 transition-colors duration-300 hover:bg-a-hover", i % 7 > 0 && "border-l", i >= 7 && "border-t", !isSameMonth(d, cursor) && "bg-a-subtle")}>
-                  <span className={cn("t-caption tabular-nums", isSameDay(d, NOW) ? "grid size-5 place-items-center self-start rounded-full bg-a-accent text-a-on-highlight" : isSameMonth(d, cursor) ? "px-1 text-a-text" : "px-1 text-a-text-3")}>{d.getDate()}</span>
+                  <button type="button" aria-label={`Open the week of ${format(d, "EEEE d MMMM")}`} onClick={(e) => (e.stopPropagation(), onDay(d))}
+                    className={cn("self-start rounded-a-xs t-caption tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus", isSameDay(d, NOW) ? "grid size-5 place-items-center rounded-full bg-a-accent text-a-on-highlight" : isSameMonth(d, cursor) ? "px-1 text-a-text" : "px-1 text-a-text-3")}>{d.getDate()}</button>
                   {list.slice(0, 3).map((x) => (
                     <button key={x.key} type="button" onClick={(e) => (e.stopPropagation(), onSelect(x, e.currentTarget))}
                       className={cn("flex w-full min-w-0 items-center gap-1.5 rounded-a-xs border-l-2 px-1.5 py-0.5 text-left outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-a-border-focus", TONE[x.kind])}>

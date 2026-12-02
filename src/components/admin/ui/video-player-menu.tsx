@@ -71,7 +71,7 @@ export function VideoPlayerMenu({ kind, compact = false, live = false, start = "
       onKeyDown={onKey}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      className={cn("absolute z-20 flex flex-col overflow-hidden rounded-a-lg border border-a-border-strong bg-a-raised text-a-text shadow-[0_16px_40px_rgb(0_0_0/0.55)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150 motion-safe:ease-out", compact ? "inset-2 origin-center" : "right-3.5 bottom-12 max-h-[calc(100%-4rem)] w-[220px] max-w-[calc(100%-1.75rem)] origin-bottom-right")}
+      className={cn("absolute z-20 flex flex-col overflow-hidden rounded-a-lg border border-a-border-strong bg-a-raised text-a-text shadow-a-popover motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150 motion-safe:ease-out", compact ? "inset-2 origin-center" : "right-3.5 bottom-12 max-h-[calc(100%-4rem)] w-[220px] max-w-[calc(100%-1.75rem)] origin-bottom-right")}
     >
       {title && (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-a-selected px-1.5">

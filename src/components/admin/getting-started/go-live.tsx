@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/lib/toast"
 import { Loader2, X } from "@/components/icons"
@@ -42,7 +42,7 @@ const checkboxClass = "mt-px border-a-border-strong data-checked:border-[var(--a
 
 /**
  * Go live (Figma 1050:871; address taken 1066:879). The address suggested at sign-up, checked as it is typed, and the
- * coach's responsibility for content and legal details (the TraderHub terms were accepted at sign-up). Going live
+ * coach's responsibility for content and legal details (the TradeHub terms were accepted at sign-up). Going live
  * publishes the draft and every course ready for launch, moves the platform to the address and opens You're live.
  */
 export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -53,6 +53,9 @@ export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChang
   const [address, setAddress] = useState<string>()
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Prototype scenario (docs/onboarding-flow.md): the address "offline" fails the first time, so the "Try again" state can be seen.
+  const [failed, setFailed] = useState(false)
+  const tried = useRef(false)
   const value = address ?? community?.address ?? slug
   const clean = slugify(value)
   const taken = clean.length > 0 && addressTaken(clean, slug)
@@ -62,7 +65,14 @@ export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChang
   const go = () => {
     if (!community || taken || tooShort || !agreed || !ready) return
     setBusy(true)
+    setFailed(false)
     setTimeout(() => {
+      if (clean === "offline" && !tried.current) {
+        tried.current = true
+        setBusy(false)
+        setFailed(true)
+        return
+      }
       publish(slug, "Went live")
       saveCatalog(coach, (c) => ({ ...c, courses: c.courses.map((co) => (readyForLaunch(co) ? { ...co, status: "published" } : co)) }))
       updateCommunity(slug, { status: "live", address: clean })
@@ -84,7 +94,7 @@ export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChang
         </label>
         <div className={cn("flex h-11 items-stretch overflow-hidden rounded-a-md border bg-a-field transition-colors duration-150 hover:border-a-border-strong", taken || tooShort ? "border-a-border-danger hover:border-a-border-danger" : "border-a-border-subtle focus-within:border-a-border-focus")}>
           <span className={cn("flex items-center border-r px-3 t-body-l", taken || tooShort ? "border-a-border-danger text-a-danger" : "border-a-border-subtle text-a-text-3")}>https://</span>
-          <input id={id} value={value} onChange={(e) => setAddress(e.target.value.toLowerCase())} aria-invalid={taken || tooShort || undefined} aria-describedby={`${id}-hint`} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text outline-none" />
+          <input id={id} value={value} onChange={(e) => (setAddress(e.target.value.toLowerCase()), setFailed(false))} aria-invalid={taken || tooShort || undefined} aria-describedby={`${id}-hint`} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text outline-none" />
           <span className="flex items-center pr-3 t-body-l text-a-text-3">{HOST}</span>
         </div>
         <span id={`${id}-hint`} className={cn("t-caption", taken || tooShort ? "text-a-danger" : "text-a-text-3")} aria-live="polite">
@@ -95,6 +105,11 @@ export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChang
         <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(!!v)} className={checkboxClass} />
         I’m responsible for my content and for the legal details I entered.
       </label>
+      {failed && (
+        <p role="alert" className="t-body-m text-a-danger">
+          We couldn’t publish your platform. Nothing changed. Try again.
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <AdminButton hierarchy="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
           Cancel
@@ -102,8 +117,10 @@ export function GoLiveModal({ open, onOpenChange }: { open: boolean; onOpenChang
         <AdminButton onClick={go} disabled={busy || taken || tooShort || !agreed || !ready}>
           {busy ? (
             <>
-              <Loader2 className="animate-spin" /> Going live…
+              Going live… <Loader2 className="animate-spin" />
             </>
+          ) : failed ? (
+            "Try again"
           ) : (
             "Go live"
           )}

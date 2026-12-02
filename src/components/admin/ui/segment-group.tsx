@@ -44,7 +44,7 @@ export function AdminSegmentGroup<T extends string>({ value, onChange, options, 
           if (layer === "copy") return <span className={cn(item, "text-a-text", o.disabled && "opacity-40")}>{body}</span>
           return (
             <button type="button" role="radio" data-value={o.value} aria-checked={o.value === value} aria-label={o.label ? undefined : o.title ?? o.value} title={o.title} disabled={o.disabled} tabIndex={o.value === value ? 0 : -1} onClick={() => onChange(o.value)} {...s.hover}
-              className={cn(item, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus disabled:pointer-events-none [&>*]:invisible")}>
+              className={cn(item, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus disabled:pointer-events-none [&>*]:opacity-0")}>
               {body}
             </button>
           )

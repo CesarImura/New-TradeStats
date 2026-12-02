@@ -25,7 +25,7 @@ const ArtCtx = createContext({ rx: 4 })
 const useRx = () => useContext(ArtCtx).rx
 
 /** A chosen picture tile (an option here, a layout or a widget in the gallery): the orange edge, and a warm wash rising from its foot. */
-export const TILE_ON = "border-a-border-active bg-a-raised shadow-[0_0_0_1px_var(--admin-color-border-active)]"
+export const TILE_ON = "border-[var(--admin-color-control-on)] bg-a-raised shadow-[0_0_0_1px_var(--admin-color-control-on)]"
 /** A picture tile at rest: a hairline edge, the strong one and a faint fill on hover. */
 export const TILE_IDLE = "border-a-border hover:border-a-border-strong hover:bg-a-hover"
 

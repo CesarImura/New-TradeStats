@@ -42,11 +42,11 @@ export function OffersActions({ onNew, onSend }: { onNew: () => void; onSend: ()
   return (
     <>
       <AdminButton hierarchy="secondary" onClick={onNew}>
-        <Plus /> New offer
+        New offer <Plus />
       </AdminButton>
       {offers.length > 0 && (
         <AdminButton onClick={onSend} disabled={!payouts} title={payouts ? undefined : "Connect payouts first"}>
-          <Send /> Send offer link
+          Send offer link <Send />
         </AdminButton>
       )}
     </>
@@ -97,7 +97,7 @@ export function Offers({ newSignal, sendSignal }: { newSignal: number; sendSigna
         <EmptyState
           title="No offers yet"
           description="An offer is a package you sell on a call. It has its own payment plans, and you send a one-time link to each client."
-          actions={<AdminButton onClick={() => setEditing("new")}><Plus /> New offer</AdminButton>}
+          actions={<AdminButton onClick={() => setEditing("new")}>New offer <Plus /></AdminButton>}
         />
         <OfferDrawer item={editing} onClose={() => setEditing(null)} />
       </>
@@ -241,15 +241,15 @@ function LinksTable({ offers, links, setLinks, onNewLink }: { offers: Offer[]; l
                     <div className="flex items-center justify-end gap-1">
                       {st === "paid" ? (
                         <AdminButton hierarchy="ghost" size="md" onClick={() => toast("Invoice downloaded")}>
-                          <FileDown /> Invoice
+                          Invoice <FileDown />
                         </AdminButton>
                       ) : st === "expired" ? (
                         <AdminButton hierarchy="ghost" size="md" onClick={() => onNewLink(l)}>
-                          <Send /> New link
+                          New link <Send />
                         </AdminButton>
                       ) : (
                         <AdminButton hierarchy="ghost" size="md" onClick={() => copy(l)}>
-                          <Copy /> Copy link
+                          Copy link <Copy />
                         </AdminButton>
                       )}
                       <AdminMenu>
@@ -414,7 +414,7 @@ function OfferDrawer({ item, onClose }: { item: Offer | "new" | null; onClose: (
             )}
             <div className="flex items-center gap-2">
               <AdminButton hierarchy="secondary" size="md" onClick={addPlan} disabled={!(price > 0)}>
-                <Plus /> Add plan
+                Add plan <Plus />
               </AdminButton>
               <AdminButton hierarchy="ghost" size="md" disabled={!openedPlan || !(price > 0)} onClick={() => openedPlan && setPlan(openedPlan.id, equalPlan(price, openedPlan.payments.length).payments)}>
                 Equal payments
@@ -457,7 +457,7 @@ function PlanCard({ plan, price, onChange, onRemove, onClose }: { plan: OfferPla
         </span>
         <div className="flex items-center gap-1">
           <AdminButton hierarchy="ghost" size="md" onClick={onRemove}>
-            <Trash /> Remove plan
+            Remove plan <Trash />
           </AdminButton>
           <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Close plan" onClick={onClose}>
             <ChevronUp />
@@ -481,7 +481,7 @@ function PlanCard({ plan, price, onChange, onRemove, onClose }: { plan: OfferPla
       </div>
       <div className="flex items-center justify-between gap-2">
         <AdminButton hierarchy="ghost" size="md" onClick={() => onChange([...plan.payments, Math.max(0, diff)])}>
-          <Plus /> Add instalment
+          Add instalment <Plus />
         </AdminButton>
         <span className={cn("t-caption tabular-nums", price > 0 && diff !== 0 ? "text-a-danger" : "text-a-success")}>
           {money(sum)} of {money(price)}
@@ -563,7 +563,7 @@ function SendLinkModal({ open, start, onClose }: { open: boolean; start: { offer
       footer={
         <>
           <AdminButton hierarchy="ghost" onClick={onClose}>Cancel</AdminButton>
-          <AdminButton disabled={bad} onClick={create}><Send /> Create and copy link</AdminButton>
+          <AdminButton disabled={bad} onClick={create}>Create and copy link <Send /></AdminButton>
         </>
       }>
       <div className="contents" onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); create() } }}>

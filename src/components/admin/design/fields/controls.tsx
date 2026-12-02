@@ -191,7 +191,7 @@ export function Segmented<T extends string | number>({
           if (layer === "copy") return <span className={cn(item, "text-a-text")}>{o.label}</span>
           return (
             <button type="button" role="radio" aria-checked={o.value === value} aria-label={o.name} title={o.hint ?? o.name ?? (typeof o.label === "string" ? o.label : undefined)} onClick={() => onChange(o.value)} {...s.hover}
-              className={cn(item, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus [&>*]:invisible")}>
+              className={cn(item, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus [&>*]:opacity-0")}>
               {o.label}
             </button>
           )
@@ -201,7 +201,7 @@ export function Segmented<T extends string | number>({
   )
 }
 
-/** "Simple first, advanced on demand": extra settings stay folded away. */
+/** "Simple first, advanced on demand": extra settings stay folded away. Figma 'Editor · 02 Controls' (Admin / Disclosure). */
 export function More({ label = "More options", children }: { label?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)

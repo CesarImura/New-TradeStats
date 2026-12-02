@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { isOfferOnly } from "@/lib/data/access"
 import { GROUPS, STUDENTS, tierFor, type Student } from "@/lib/data/people"
 import { NOW } from "@/lib/data/schedule"
-import { NO_ALERTS, PAYMENT_ALERTS } from "@/lib/data/payment-alerts"
+import { PAYMENT_ALERTS, alertFor } from "@/lib/data/payment-alerts"
 import { EmptyState, PageHeader, useCommunityData } from "../kit"
 import { AdminButton, AdminFilter, AdminModal, AdminSearch, AdminTable, AdminTableFooter, AdminTableHead, AdminTabs, AdminTd, AdminTh, AdminToolbar, AdminTr, CellPerson, CellProgress, CellStack, StatPanel, Tag } from "../ui"
 import { SetupTip } from "../setup-checklist"
@@ -38,7 +38,19 @@ export function StudentsPage() {
   const [removed, setRemoved] = useState<string[]>([])
   // People brought in by "Import or invite" (kept in the browser like the notes); they join the list as Invited, newest first.
   const [added, setAdded] = useCommunityData(coach.slug, "students-added", NO_ADDED)
-  const students = [...added, ...(fresh ? NO_STUDENTS : STUDENTS)].filter((s) => !removed.includes(s.id))
+  // What the coach changes here (tier, group, a payment that went through) lives in the page, like the removals: a reload starts clean.
+  const [changes, setChanges] = useState<Record<string, { tier?: string; group?: string | null }>>({})
+  const [settled, setSettled] = useState<string[]>([])
+  const [reviewed, setReviewed] = useState<string[]>([])
+  const students = [...added, ...(fresh ? NO_STUDENTS : STUDENTS)]
+    .filter((s) => !removed.includes(s.id))
+    .map((s) => {
+      const c = changes[s.id]
+      const base = c ? { ...s, ...(c.tier ? { tier: c.tier } : {}), ...("group" in c ? { group: c.group ?? undefined } : {}) } : s
+      if (!settled.includes(s.id)) return base
+      const amount = alertFor(s.name)?.amount ?? s.offer?.each ?? 0
+      return { ...base, health: "green" as const, reason: undefined, paid: s.paid + amount, offer: s.offer && { ...s.offer, failed: false, paidCount: Math.min(s.offer.plan, s.offer.paidCount + 1), next: s.offer.paidCount + 1 >= s.offer.plan ? "Paid" : s.offer.next } }
+    })
   const [q, setQ] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
   const [tier, setTier] = useState("")
@@ -49,7 +61,9 @@ export function StudentsPage() {
   const [picked, setPicked] = useState<string[]>([])
   // Figma Students 01 shows 2 paused students: two of the fine ones, picked by position.
   const [paused, setPaused] = useState<string[]>(() => STUDENTS.filter((s) => s.health === "green").filter((_, i) => i === 20 || i === 61).map((s) => s.id))
-  const [open, setOpen] = useState<Student | null>(null)
+  const [openRaw, setOpen] = useState<Student | null>(null)
+  // The drawer follows the student as it is now (a tier or a payment changed from inside it shows at once).
+  const open = openRaw ? (students.find((s) => s.id === openRaw.id) ?? openRaw) : null
   // ⌘K opens a student with ?open=<id>; it also works when this page is already on screen.
   const openParam = useSearchParams().get("open")
   const [seenParam, setSeenParam] = useState<string | null>(null)
@@ -66,7 +80,7 @@ export function StudentsPage() {
   const rows = useMemo(
     () =>
       students.filter((s) => {
-        if (q && !`${s.name} ${s.email}`.toLowerCase().includes(q.toLowerCase())) return false
+        if (q.trim() && !`${s.name} ${s.email}`.toLowerCase().includes(q.trim().toLowerCase())) return false
         if (filter === "help" && !atRisk(s)) return false
         if (filter === "paused" && !paused.includes(s.id)) return false
         if (filter === "invited" && !s.joined.startsWith("invited")) return false
@@ -110,6 +124,60 @@ export function StudentsPage() {
   }
   const label = (n: number) => `${n} ${n === 1 ? "student" : "students"}`
 
+  // Simulated: with no connection nothing happens and the same step can be tried again (Rules of the prototype, docs/students-flow.md).
+  const offline = () => typeof navigator !== "undefined" && !navigator.onLine
+  const exportCsv = (what: string): void => {
+    if (offline()) return void toast.error("Couldn't prepare the file. Check your connection.", { action: { label: "Try again", onClick: () => exportCsv(what) } })
+    toast("Export started", { description: what })
+  }
+  /** Moves the selected students to a tier or group, leaves out those on an offer plan, and offers one Undo that restores only these people. */
+  const moveSelected = (kind: "tier" | "group", value: string, name: string) => {
+    const people = selected.filter((s) => (kind === "group" || !s.offer) && (kind === "tier" ? s.tier !== value : (s.group ?? "") !== value))
+    const onPlan = kind === "tier" ? selected.filter((s) => s.offer).length : 0
+    if (!people.length) return void toast.error(onPlan ? "Students on an offer plan stay on it." : kind === "tier" ? `Already on ${name}.` : `Already in ${name}.`)
+    const before = people.map((s) => [s.id, changes[s.id]] as const)
+    setChanges((c) => ({ ...c, ...Object.fromEntries(people.map((s) => [s.id, { ...c[s.id], [kind]: kind === "tier" ? value : value || null }])) }))
+    const left = selected.length - people.length
+    toast(kind === "tier" ? `${label(people.length)} moved to ${name}` : `${label(people.length)} added to ${name}`, {
+      description: [kind === "tier" ? "Upgrades start now, downgrades at the end of the period." : "", left ? `${label(left)} left as they were${onPlan ? " (offer plan)" : ""}.` : ""].filter(Boolean).join(" "),
+      action: { label: "Undo", onClick: () => setChanges((c) => { const n = { ...c }; before.forEach(([id, v]) => (v ? (n[id] = v) : delete n[id])); return n }) },
+    })
+    setPicked([])
+  }
+  /** One student, from the drawer: the same rule and the same Undo. */
+  const changeOne = (s: Student, patch: { tier?: string; group?: string | null }) => {
+    const before = changes[s.id]
+    setChanges((c) => ({ ...c, [s.id]: { ...c[s.id], ...patch } }))
+    const name = patch.tier ? coach.tiers.find((t) => t.id === patch.tier)?.name : patch.group
+    toast(patch.tier ? `${s.name} moves to ${name}` : patch.group ? `${s.name} added to ${name}` : `${s.name} removed from the group`, {
+      description: patch.tier ? "Upgrades start now, downgrades at the end of the period." : patch.group ? "What a group gives starts on its start date." : undefined,
+      action: { label: "Undo", onClick: () => setChanges((c) => { const n = { ...c }; if (before) n[s.id] = before; else delete n[s.id]; return n }) },
+    })
+  }
+  const sendLink = (s: Student): void => {
+    if (offline()) return void toast.error("Couldn't send the payment link. Check your connection.", { action: { label: "Try again", onClick: () => sendLink(s) } })
+    toast("Payment link sent", { description: `${s.name.split(" ")[0]} gets an e-mail to update the card.` })
+  }
+  /** Retry now: a payment that was still being retried goes through; one whose retries stopped is declined again (the card, not the platform). */
+  const retry = (s: Student): void => {
+    const first = s.name.split(" ")[0]
+    if (offline()) return void toast.error("Couldn't reach the bank. Check your connection.", { action: { label: "Try again", onClick: () => retry(s) } })
+    const id = `retry-${s.id}`
+    toast.loading("Retrying the payment", { id })
+    setTimeout(() => {
+      if (alertFor(s.name)?.detail.includes("retries stopped") || s.reason?.includes("retries stopped")) {
+        toast.error("The card was declined again", { id, description: `Ask ${first} for a new card.`, action: { label: "Send payment link", onClick: () => sendLink(s) } })
+      } else {
+        setSettled((x) => [...x, s.id])
+        toast.success("Payment received", { id, description: `${first} is back to normal.` })
+      }
+    }, 900)
+  }
+  const markReviewed = (s: Student) => {
+    setReviewed((r) => [...new Set([...r, s.id])])
+    toast("Marked as reviewed", { description: "It stays in the history." })
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
       <PageHeader
@@ -117,12 +185,12 @@ export function StudentsPage() {
         text={students.length === 0 ? `${coach.name} · No students yet` : `${coach.name} · ${label(students.length)} · ${joinedThisMonth} joined this month`}
         actions={
           <>
-            <AdminButton onClick={() => toast("Export started", { description: "students.csv with the columns you see." })} hierarchy="secondary">
-              <Download /> Export
+            <AdminButton onClick={() => exportCsv("students.csv with the columns you see.")} hierarchy="secondary">
+              Export <Download />
             </AdminButton>
             {/* One primary action per screen: with no students or no matches the empty state button is the primary one. */}
             <AdminButton hierarchy={rows.length === 0 ? "secondary" : undefined} onClick={() => setImporting(true)}>
-              <Plus /> Import or invite
+              Import or invite <Plus />
             </AdminButton>
           </>
         }
@@ -133,7 +201,7 @@ export function StudentsPage() {
         stats={[
           { label: "Active this week", value: activeNow, delta: `${Math.round((activeNow / Math.max(students.length, 1)) * 100)}% of all students` },
           { label: "At risk", value: counts.help, delta: "Rules broken or stuck" },
-          { label: "Payment issues", value: fresh ? NO_ALERTS.length : PAYMENT_ALERTS.length, delta: "Payments that need you" },
+          { label: "Payment issues", value: PAYMENT_ALERTS.filter((a) => students.some((s) => s.name === a.who && paymentIssue(s))).length, delta: "Payments that need you" },
           { label: "Invited", value: counts.invited, delta: "Haven't joined yet" },
         ]}
       />
@@ -153,13 +221,13 @@ export function StudentsPage() {
           ) : null}
           <span className="min-w-0 flex-1" />
           <AdminButton hierarchy="secondary" size="md" onClick={() => setMessage(selected)}>
-            <Mail /> Send a message
+            Send a message <Mail />
           </AdminButton>
           <DropdownMenu>
             <DropdownMenuTrigger render={<AdminButton hierarchy="secondary" size="md" />}>Move to tier</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {coach.tiers.filter((t) => !isOfferOnly(t)).map((t) => (
-                <DropdownMenuItem key={t.id} onClick={() => toast(`${label(picked.length)} move to ${t.name}`, { description: "Upgrades start now, downgrades at the end of the period." })}>
+                <DropdownMenuItem key={t.id} onClick={() => moveSelected("tier", t.id, t.name)}>
                   {t.name}
                 </DropdownMenuItem>
               ))}
@@ -169,13 +237,13 @@ export function StudentsPage() {
             <DropdownMenuTrigger render={<AdminButton hierarchy="secondary" size="md" />}>Add to group</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {GROUPS.map((g) => (
-                <DropdownMenuItem key={g.id} onClick={() => toast(`${label(picked.length)} added to ${g.name}`)}>
+                <DropdownMenuItem key={g.id} onClick={() => moveSelected("group", g.name, g.name)}>
                   {g.name}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <AdminButton hierarchy="secondary" size="md" onClick={() => toast("Export started", { description: `students.csv with ${label(picked.length)}.` })}>
+          <AdminButton hierarchy="secondary" size="md" onClick={() => exportCsv(`students.csv with ${label(picked.length)}.`)}>
             Export
           </AdminButton>
           <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Clear selection" onClick={() => setPicked([])}>
@@ -208,17 +276,17 @@ export function StudentsPage() {
           icon={Users}
           title="No students yet"
           description="Import a list or share your link. Everyone who joins shows up here with their progress."
-          actions={<AdminButton onClick={() => setImporting(true)}><Plus /> Import or invite</AdminButton>}
+          actions={<AdminButton onClick={() => setImporting(true)}>Import or invite <Plus /></AdminButton>}
         />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No students match"
-          description={q ? `Nobody called “${q}”${tier ? ` in ${coach.tiers.find((t) => t.id === tier)?.name}` : ""}. Clear the search or the filters.` : "Clear the search or the filters."}
+          description={q.trim() ? `Nobody called “${q.trim()}”${tier ? ` in ${coach.tiers.find((t) => t.id === tier)?.name}` : ""}. Clear the search or the filters.` : "Clear the search or the filters."}
           actions={
             <>
               {filtering && <AdminButton hierarchy="secondary" onClick={reset}>Clear filters</AdminButton>}
-              <AdminButton onClick={() => setImporting(true)}><Plus /> Invite a student</AdminButton>
+              <AdminButton onClick={() => setImporting(true)}>Invite a student <Plus /></AdminButton>
             </>
           }
         />
@@ -266,7 +334,7 @@ export function StudentsPage() {
                   <AdminTd>
                     <CellStack title={tierFor(coach, s.tier).name} subtitle={s.group ?? "No group"} />
                   </AdminTd>
-                  <AdminTd className="tabular-nums text-a-text">{coursesOf(s.id)}</AdminTd>
+                  <AdminTd className="tabular-nums text-a-text">{invited ? <span className="text-a-text-3">—</span> : coursesOf(s.id)}</AdminTd>
                   <AdminTd>
                     <CellProgress label={`${s.name} overall progress`} value={s.progress} />
                   </AdminTd>
@@ -283,7 +351,7 @@ export function StudentsPage() {
         </AdminTable>
       )}
 
-      <StudentProfile student={open} paused={!!open && paused.includes(open.id)} onOpenChange={(o) => !o && setOpen(null)} onMessage={(s) => setMessage([s])} onRemove={(s) => setRemoving(s)} onPause={(s) => { const on = paused.includes(s.id); setPaused((p) => (on ? p.filter((x) => x !== s.id) : [...p, s.id])); toast(on ? `${s.name} has access again` : `Access paused for ${s.name}`, { description: on ? "Everything is back as it was." : "Keeps the account and the journal. Nothing is deleted." }) }} />
+      <StudentProfile student={open} paused={!!open && paused.includes(open.id)} reviewed={!!open && reviewed.includes(open.id)} onChange={changeOne} onRetry={retry} onLink={sendLink} onReviewed={markReviewed} onOpenChange={(o) => !o && setOpen(null)} onMessage={(s) => setMessage([s])} onRemove={(s) => setRemoving(s)} onPause={(s) => { const on = paused.includes(s.id); setPaused((p) => (on ? p.filter((x) => x !== s.id) : [...p, s.id])); toast(on ? `${s.name} has access again` : `Access paused for ${s.name}`, { description: on ? "Everything is back as it was." : "Keeps the account and the journal. Nothing is deleted." }) }} />
       <ImportDialog open={importing} onOpenChange={setImporting} existing={students.map((s) => s.email)} onImported={(list) => { setAdded((a) => [...list, ...a]) }} />
       <MessageDialog to={message} onClose={() => setMessage(null)} />
       <AdminModal
@@ -291,7 +359,7 @@ export function StudentsPage() {
         onOpenChange={(o) => !o && setRemoving(null)}
         title={`Remove ${removing?.name ?? "student"}?`}
         subtitle={`${removing?.name.split(" ")[0] ?? "The student"} loses access to the community right away.`}
-        className="sm:max-w-[560px]"
+        size="lg"
         footer={
           <>
             <AdminButton hierarchy="ghost" onClick={() => setRemoving(null)}>Cancel</AdminButton>
@@ -301,6 +369,8 @@ export function StudentsPage() {
                 if (!removing) return
                 const gone = removing
                 setRemoved((r) => [...r, gone.id])
+                // A removed student leaves the selection too, so the bar never counts someone who is gone.
+                setPicked((p) => p.filter((x) => x !== gone.id))
                 setRemoving(null)
                 setOpen(null)
                 toast(`${gone.name} removed`, { action: { label: "Undo", onClick: () => setRemoved((r) => r.filter((x) => x !== gone.id)) } })

@@ -13,6 +13,7 @@ import { getDemoCoach } from "@/lib/data/coaches"
 import { keepVersion } from "@/lib/prototype-store"
 import { useCustomCommunities } from "@/lib/data/use-communities"
 import { describe } from "@/lib/design-pick"
+import { cn } from "@/lib/utils"
 import { auditTheme } from "@/lib/theme/contrast"
 import { pageLayout, resolveCoach, resolveTheme } from "@/lib/theme/resolve"
 import { getWidget, heightFor, heightOf } from "@/components/widgets/registry"
@@ -27,6 +28,7 @@ import { AllWidgetsInspector } from "../panels/all-widgets-inspector"
 import { DesignProvider } from "../fields/design-fields"
 import { GuideDialog, VersionsSheet, useDraftEditor } from "./editor-shell"
 import { ArrangeCanvas, useArrange, type Device } from "./page-builder"
+import { toast as canvasToast } from "./canvas-toast"
 import { CAN_SAVE_TEMPLATE, SaveTemplateDialog } from "./save-template"
 import { LayoutTab, MenuStep, ThemeTab } from "./design-steps"
 import { LOOKS } from "../looks"
@@ -42,6 +44,7 @@ import { EditorTopBar } from "./top-bar"
 import { FLASH, IN_PAGES, PREVIEW_AS, STEP_IDS, STEP_OF, StepCtx, type Scope, type Step } from "./workspace-steps"
 import { ResetDialog, SearchHides, useFlash, usePreviewPick } from "./workspace-parts"
 import { canvasDots } from "./canvas-bg"
+import { useFocusOnceShown } from "./use-focus-once-shown"
 
 /**
  * ADM-37 to ADM-44: Design, in the same editor as the library's themes: an
@@ -81,7 +84,9 @@ export function DesignWorkspace() {
   const pages = studentNav(coach, `/c/${slug}`)
   const [pageAsked, setPage] = useState(params.get("page") ?? "home")
   const page = (pages.some((p) => p.id === pageAsked) ? pageAsked : "home") as PageId
-  const [tier, setTier] = useState(params.get("tier") ?? "default")
+  const [tierAsked, setTier] = useState(params.get("tier") ?? "default")
+  // A tier that doesn't exist (an old or typed link) is Everyone.
+  const tier = coach.tiers.some((t) => t.id === tierAsked) ? tierAsked : "default"
   const [data, setData] = useState<DataMode>("sample")
   // Join: which of the screens people pass through is on the canvas.
   const [joinAsked, setJoinScreen] = useState(params.get("screen") ?? "login")
@@ -118,6 +123,22 @@ export function DesignWorkspace() {
     if (u.href !== window.location.href) window.history.replaceState(window.history.state, "", u)
   }, [step, page, tier, widget, scope, joinScreen])
   const panel = useRef<HTMLDivElement>(null)
+  // Esc closes "Design all widgets", unless something on top of the editor (a menu, a dialog, a flyout, a field) has the key.
+  useEffect(() => {
+    if (step !== "pages" || scope !== "all" || menu) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      const t = e.target instanceof Element ? e.target : null
+      const over = t?.closest("input, textarea, select, [role=menu], [role=listbox], [role=dialog]")
+      if (over && !over.hasAttribute("data-design-ws")) return
+      setScope("one")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [step, scope, menu])
+  // The workspace covers the Admin, which stays behind in the page: put the focus inside it, so Tab starts at the editor and not 24 stops back.
+  const shell = useRef<HTMLDivElement>(null)
+  useFocusOnceShown(shell, "[data-narrow-notice]")
   // Below 1280px the left sidebar starts as icons only (the page needs the room); wider, it is always open.
   const [narrow, setNarrow] = useState(false)
   const [leftOpen, setLeftOpen] = useState(true)
@@ -172,7 +193,7 @@ export function DesignWorkspace() {
   // Preview opens what the canvas shows, in every section: this page, for this tier, with this data.
   const joinInfo = JOIN_SCREENS.find((x) => x.id === joinScreen)!
   // What the page menu names: the platform page, the course page, or a Join screen.
-  const here = step === "join" ? joinInfo.label : step === "course" ? "Playbook · Course page" : pageInfo.label
+  const here = step === "join" ? joinInfo.label : step === "course" ? `${coach.wording.courses} · Course page` : pageInfo.label
   // The course the Course step shows: the first one students can open.
   const catalog = useCatalog(coach)
   const previewCourse = studentCourses(catalog).find((c) => c.modules.length > 0) ?? catalog.courses[0]
@@ -250,9 +271,9 @@ export function DesignWorkspace() {
         // Added with what was chosen in its details, at the bottom, and selected: the rest is in its panel.
         const def = getWidget(type)!
         const w: WidgetInstance = { id: uid(), type, x: 0, y: 0, w: o.w, h: heightFor(def, o.variant, o.detail, o.w), variant: o.variant, detail: o.detail === "standard" ? undefined : o.detail, props: Object.keys(o.props).length ? o.props : undefined }
-        arrange.append(w)
+        if (!arrange.append(w)) return
         select(w.id)
-        toast(`${def.name} added at the bottom of ${pageInfo.label}.`, { description: "Drag it where you want it. ⌘Z undoes it." })
+        canvasToast(`${def.name} added at the bottom of ${pageInfo.label}.`, { description: "Drag it where you want it. ⌘Z undoes it." })
       }}
       onSelect={select}
       onDragType={(type, opts) => setIncoming(type ? { type, opts } : null)}
@@ -304,7 +325,19 @@ export function DesignWorkspace() {
         { title: "Spacing", words: "spacing density compact comfortable airy" },
       ],
     },
-    menu: { content: <MenuStep /> },
+    menu: {
+      content: <MenuStep />,
+      finds: [
+        { title: "Menu position", words: "menu side top left header" },
+        { title: "Menu items", words: "icons names labels menu items" },
+        { title: "Menu background", words: "menu background fill tint brand clear page" },
+        { title: "Menu style", words: "marker soft pill brand rail editorial menu style" },
+        { title: "Search in the menu", words: "menu search" },
+        { title: "Log out", words: "log out sign out logout account menu" },
+        { title: "Menu image", words: "menu image picture" },
+        { title: "Pages in the menu", words: "pages menu rename hide show order add remove playbook wording" },
+      ],
+    },
         // No line under the title: the gallery speaks for itself.
     pages: {
       content:
@@ -312,7 +345,7 @@ export function DesignWorkspace() {
           <p className="border-t border-a-border-subtle px-5 pt-6 t-caption text-muted-foreground">The Join screens have no widgets. Their words, layout and look are on the right.</p>
         ) : step === "course" ? (
           <>
-            <BackToPlaybook onBack={() => (setPage("courses"), select(null), go("pages"))} />
+            <BackToPlaybook label={coach.wording.courses} onBack={() => (setPage("courses"), select(null), go("pages"))} />
             <CourseSections selected={courseSel} onSelect={setCourseSel} />
           </>
         ) : page === "courses" ? (
@@ -347,7 +380,7 @@ export function DesignWorkspace() {
         {/* A screen of its own, over the admin (Figma 14/11): the Admin's page colour, a top bar with no fill, and the sections, the
             canvas and the inspector as three floating cards 8 px apart. The panel's controls select in the Admin's orange
             (--ts-interactive); the marks on the canvas (selected outline, corners, drop zones) are the same orange; the vars below keep the frame's colours out of the canvas (.hb-canvas never reads them). */}
-        <div role="dialog" aria-modal aria-label="Design" data-design-ws className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-a-page font-[family-name:var(--admin-font-family-primary)] [--background:var(--admin-color-bg-page)] [--border:var(--admin-color-border-default)] [--ring:var(--admin-color-border-focus)] [--ts-interactive:var(--admin-color-border-active)] lg:overflow-hidden">
+        <div ref={shell} tabIndex={-1} role="dialog" aria-modal aria-label="Design" data-design-ws className="outline-none fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-a-page font-[family-name:var(--admin-font-family-primary)] [--background:var(--admin-color-bg-page)] [--border:var(--admin-color-border-default)] [--ring:var(--admin-color-border-focus)] [--ts-interactive:var(--admin-color-border-active)] lg:overflow-hidden">
           <EditorTopBar
             back={fromSetup ? { href: "/setup", label: "Back to setup" } : { href: `/admin/${slug}`, label: "Admin" }}
             // The same in every section: the canvas shows this page in all of them, so its name is always in sight.
@@ -441,7 +474,7 @@ export function DesignWorkspace() {
             preview={
               <Popover>
                 <PopoverTrigger render={<AdminButton hierarchy="secondary" title="Choose who to preview as, and open your platform" />}>
-                  <Eye /> <span className="max-sm:sr-only">Preview</span>
+                  <span className="max-sm:sr-only">Preview</span> <Eye />
                 </PopoverTrigger>
                 <PopoverContent align="end" className="ts-ui ts-admin w-80">
                   {/* Figma Top bar 03: a small mono label over the four choices; what the chosen one shows is its tooltip. */}
@@ -450,7 +483,7 @@ export function DesignWorkspace() {
                     <Segmented label="Preview data" value={data} onChange={setData} options={PREVIEW_AS} />
                   </div>
                   <AdminButton hierarchy="secondary" className="w-full" nativeButton={false} render={<a href={src} target="_blank" rel="noreferrer" />}>
-                    <ExternalLink /> Open in a new tab
+                    Open in a new tab <ExternalLink />
                   </AdminButton>
                 </PopoverContent>
               </Popover>
@@ -465,16 +498,17 @@ export function DesignWorkspace() {
             onReset={(pagesToo) => {
               const content = { ...working.content }
               if (pagesToo) delete content.pages
-              commit({ theme: {}, content }, "reset-original")
+              // The menu stays, as the dialog says: only colours, type, shapes, widgets and background go back.
+              if (!commit({ theme: working.theme.nav ? { nav: working.theme.nav } : {}, content }, "reset-original")) return
               toast("Back to the original design", { description: pagesToo ? "Pages too." : "Pages kept.", action: { label: "Undo", onClick: editor.undo } })
             }}
           />
-          <VersionsSheet slug={slug} open={menu === "versions"} onOpenChange={(o) => setMenu(o ? "versions" : null)} />
+          <VersionsSheet slug={slug} onRestore={editor.restore} open={menu === "versions"} onOpenChange={(o) => setMenu(o ? "versions" : null)} />
           {/* Mounted only while open, so it starts from the design's current template each time. */}
           {menu === "template" && <SaveTemplateDialog coach={coach} theme={theme} open onOpenChange={(o) => setMenu(o ? "template" : null)} />}
           <GuideDialog
             title="Designing your platform"
-            text="Your brand and a theme first; then layout, type and background to fine-tune; then your menu and pages. In Widgets, select a widget to move, size, fill and style it, for that widget or all of them. Click anything in your platform on the right to jump to what changes it. Nothing changes for students until you publish."
+            text="Your brand and a theme first; then layout, type and background to fine-tune; then your menu and pages. In Arrange, select a widget to move, size, fill and style it, for that widget or all of them. Click anything in your platform on the canvas to jump to what changes it. Nothing changes for students until you publish."
             open={menu === "guide"}
             onOpenChange={(o) => setMenu(o ? "guide" : null)}
           />
@@ -513,7 +547,8 @@ export function DesignWorkspace() {
                 {step !== "join" && step !== "course" && (
                   <>
                     {/* In the canvas's corner: whose layout of this page is on the canvas. Each tier can have its own; until then it uses Everyone's. */}
-                    <div className="absolute top-4 z-30 -translate-x-1/2" style={{ left: freeCentre }}>
+                    {/* While a publish failed it moves to the left, and the callout has the middle to itself (Figma Top bar 04). */}
+                    <div className={cn("absolute top-4 z-[15]", !failed && "-translate-x-1/2")} style={{ left: failed ? freeLeft + 16 : freeCentre }}>
                       <AdminMenu>
                         <AdminMenuTrigger
                           render={
@@ -559,19 +594,19 @@ export function DesignWorkspace() {
                 )}
                 {/* Publishing failed: the draft is safe. A callout over the canvas, blurred so the page shows through it. */}
                 {failed && (
-                  <Callout tone="danger" className="absolute top-4 z-40 w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 backdrop-blur-a-overlay" style={{ left: freeCentre }} action={<AdminButton hierarchy="secondary" size="md" onClick={doPublish}>Try again</AdminButton>}>
-                    We couldn&apos;t publish {editor.changes > 0 ? `your ${editor.changes} ${editor.changes === 1 ? "change" : "changes"}` : "your changes"}. They are still saved, so you can try again.
+                  <Callout tone="danger" className="absolute top-[60px] z-[16] -translate-x-1/2 backdrop-blur-a-overlay" style={{ left: freeCentre, width: `min(42rem, calc(100% - ${freeLeft + freeRight + 32}px))` }} action={<AdminButton hierarchy="secondary" size="md" onClick={doPublish}>Try again</AdminButton>}>
+                    We couldn&apos;t publish {editor.changes > 0 ? `your ${editor.changes} ${editor.changes === 1 ? "change" : "changes"}` : "your changes"}. Your draft is still open here, so you can try again.
                   </Callout>
                 )}
-                {step === "join" || step === "course" ? <PreviewFrame src={src} device={device} desktopWidth={1100} name={coach.name} /> : (
-                  <ArrangeCanvas arrange={arrange} coach={coach} theme={theme} device={device} data={data} incoming={incoming} onDropped={() => setIncoming(null)} allWidgets={scope === "all"} shell onPick={pick.pick} />
+                {step === "join" || step === "course" ? <PreviewFrame src={src} device={device} frameRef={pick.frameRef} desktopWidth={1100} name={coach.name} /> : (
+                  <ArrangeCanvas arrange={arrange} coach={coach} theme={theme} device={device} data={data} incoming={incoming} onDropped={() => setIncoming(null)} allWidgets={scope === "all"} shell onPick={pick.pick} failed={failed} />
                 )}
               </div>
             </section>
             {/* The inspector: a card of its own, as in Framer; the canvas between the cards gives way. Only open when there is something
                 to edit: a selected widget, every widget's style, or a Join or course screen. */}
             {inspector && (
-              <aside aria-label="Inspector" data-tour="editor-inspector" className="absolute top-5 right-5 bottom-5 z-20 w-[336px] overflow-y-auto rounded-a-lg border border-a-border bg-a-page shadow-[0_8px_24px_-4px_rgb(0_0_0/0.6)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <aside aria-label="Inspector" data-tour="editor-inspector" className="absolute top-5 right-5 bottom-5 z-20 w-[336px] overflow-y-auto rounded-a-lg border border-a-border bg-a-page shadow-a-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <RevealContext.Provider value={pick.reveal}>{inspector}</RevealContext.Provider>
               </aside>
             )}

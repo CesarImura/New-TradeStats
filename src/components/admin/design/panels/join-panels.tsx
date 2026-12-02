@@ -4,7 +4,7 @@ import { toast } from "@/lib/toast"
 import { Dropzone } from "@/components/admin/ui"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { saveBookingUrl, useBookingUrl } from "@/lib/data/booking"
+import { bookingPublishable, setBookingDraft, useBookingEditing } from "@/lib/data/booking"
 import { JOIN_SCREENS, joinTheme, type JoinCopy, type JoinDraft, type JoinLook, type JoinScreenId } from "@/lib/data/join"
 import { pictureFrom } from "@/lib/images"
 import { onColor } from "@/lib/theme/derive"
@@ -38,11 +38,11 @@ function JoinLook() {
   const setLook = (patch: JoinLook, key: string) => set({ ...join, look: { ...look, ...patch } }, key)
 
   return (
-    <InspectorSection title="Look · all Join screens" defaultOpen={false} summary={custom ? "Custom" : "Platform"}>
+    <InspectorSection title="Theme · all Join screens" defaultOpen={false} summary={custom ? "Custom" : "Platform"}>
       <div className="grid gap-4">
         <p className="t-caption text-muted-foreground">Shared by Log in, Sign up and Subscribe. The platform your members use after they join does not change.</p>
         <Segmented
-          label="Look of the Join screens"
+          label="Theme of the Join screens"
           value={custom ? "custom" : "platform"}
           onChange={(v) => (v === "custom" ? set({ ...join, look: {} }, "look-on") : set({ ...join, look: undefined }, "look-off"))}
           options={[
@@ -99,7 +99,7 @@ function JoinLook() {
 export function JoinInspector({ screen }: { screen: JoinScreenId }) {
   const { coach } = useDesign()
   const { join, set } = useJoin()
-  const booking = useBookingUrl(coach.slug)
+  const booking = useBookingEditing(coach.slug)
   const info = JOIN_SCREENS.find((s) => s.id === screen)!
   const copy: JoinCopy = join.screens?.[screen] ?? {}
   const def = DEFAULTS[screen]
@@ -131,16 +131,18 @@ export function JoinInspector({ screen }: { screen: JoinScreenId }) {
         {text("subtitle", "Subtitle", def.subtitle)}
         {def.button && text("button", "Button", def.button)}
         {screen === "subscribe" && (
-          <Field label="Booking link">
+          <Field label="Booking link" hint="Goes live with Publish">
             <Input
               type="url"
-              value={booking}
+              value={booking.value}
               placeholder="https://calendly.com/your-name/intro-call"
               aria-label="Booking link"
               maxLength={200}
-              onChange={(e) => saveBookingUrl(coach.slug, e.target.value)}
+              onChange={(e) => setBookingDraft(coach.slug, e.target.value)}
+              aria-invalid={!bookingPublishable(booking.value)}
               className="h-8 t-body-m"
             />
+            {!bookingPublishable(booking.value) && <p role="alert" className="t-caption text-a-danger">Start with https://, or clear it. Publish waits until then.</p>}
           </Field>
         )}
       </div>

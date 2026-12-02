@@ -22,7 +22,7 @@ const startLabel = (iso: string) => {
 export function NewGroupButton({ onClick }: { onClick: () => void }) {
   return (
     <AdminButton onClick={onClick}>
-      <Plus /> New group
+      New group <Plus />
     </AdminButton>
   )
 }
@@ -121,7 +121,7 @@ function GroupEditor({ group, isNew, onClose }: { group: Group | null; isNew: bo
         <>
           <AdminButton hierarchy="ghost" onClick={onClose}>Cancel</AdminButton>
           <AdminButton
-            disabled={!g?.name?.trim() || !g.tiers.length}
+            disabled={!g?.name?.trim() || !g.tiers.length || !g.start || !g.end || g.end < g.start}
             onClick={() => {
               if (!g) return
               saveGroups(coach, (list) => (isNew ? [...list, g] : list.map((x) => (x.id === g.id ? g : x))))
@@ -137,7 +137,7 @@ function GroupEditor({ group, isNew, onClose }: { group: Group | null; isNew: bo
           <AdminField label="Name"><input value={g.name} onChange={(e) => set({ name: e.target.value })} className={cn(adminControl, "h-11")} /></AdminField>
           <div className="grid grid-cols-2 gap-3">
             <AdminField label="Starts"><input type="date" value={g.start} onChange={(e) => set({ start: e.target.value })} className={cn(adminControl, "h-11")} /></AdminField>
-            <AdminField label="Ends"><input type="date" value={g.end} onChange={(e) => set({ end: e.target.value })} className={cn(adminControl, "h-11")} /></AdminField>
+            <AdminField label="Ends" error={g.start && g.end && g.end < g.start ? "Pick a date after the start." : undefined}><input type="date" value={g.end} onChange={(e) => set({ end: e.target.value })} className={cn(adminControl, "h-11")} /></AdminField>
           </div>
           <AdminField label="Seats" hint={g.members ? `${g.members} taken · 0 means no limit` : "0 means no limit"}>
             <input type="number" min={0} value={g.seats} onChange={(e) => set({ seats: Math.max(0, Number(e.target.value) || 0) })} className={cn(adminControl, "h-11 w-32 tabular-nums")} />
@@ -194,3 +194,5 @@ function CourseRules({ group }: { group: Group }) {
     </div>
   )
 }
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Sales · 08 Groups, 08c End date before start

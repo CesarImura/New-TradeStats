@@ -69,7 +69,7 @@ export function Tiers({ newSignal, onNew }: { newSignal: number; onNew?: () => v
           actions={
             onNew && (
               <AdminButton data-tour="tier-new" onClick={onNew}>
-                <Plus /> New tier
+                New tier <Plus />
               </AdminButton>
             )
           }
@@ -135,11 +135,17 @@ export function Tiers({ newSignal, onNew }: { newSignal: number; onNew?: () => v
   )
 }
 
+/** Digits and one decimal point with up to two places: "49,99" is typed as 49.99, and extra points or places are dropped. */
+const moneyInput = (v: string) => {
+  const [whole, ...rest] = v.replace(/,/g, ".").replace(/[^\d.]/g, "").split(".")
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole
+}
+
 /** A number with its currency inside the field. */
 function Money({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <span className="flex h-11 items-center rounded-a-md border border-a-border-subtle bg-a-field pr-3 transition-colors duration-300 focus-within:border-a-border-focus hover:border-a-border-strong">
-      <input value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" maxLength={9} placeholder={placeholder} aria-label={label} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none placeholder:text-a-text-3" />
+      <input value={value} onChange={(e) => onChange(moneyInput(e.target.value))} inputMode="decimal" maxLength={9} placeholder={placeholder} aria-label={label} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none placeholder:text-a-text-3" />
       <span className="t-caption text-a-text-3">EUR</span>
     </span>
   )
@@ -244,9 +250,9 @@ function TierEditor({ tier, index, onClose }: { tier: TierInfo | null; index: nu
             <span className="t-caption text-a-text-3">{x.trial ? "Card needed; first payment after the trial" : "Students pay when they join"}</span>
           </div>}
           <div data-tour="tier-unlocks" className="grid gap-1.5">
-            <span className="t-caption text-a-text">Courses it unlocks</span>
+            <span className="t-caption text-a-text">Courses in this tier</span>
             <AdminSegmented
-              label="Courses it unlocks"
+              label="Courses in this tier"
               value={unlocks === "all" ? "all" : "pick"}
               onChange={(v) => (v === "all" ? set({ unlocks: "all" }) : courses.length > 1 && set({ unlocks: courses.map((c) => c.id) }))}
               options={[{ value: "all", label: "All courses" }, { value: "pick", label: "Pick courses", disabled: courses.length < 2 }]}
@@ -296,7 +302,7 @@ function TierEditor({ tier, index, onClose }: { tier: TierInfo | null; index: nu
             ))}
             <div>
               <AdminButton hierarchy="ghost" size="md" onClick={() => set({ features: [...x.features, ""] })}>
-                <Plus /> Add a line
+                Add a line <Plus />
               </AdminButton>
             </div>
           </div>
@@ -306,3 +312,5 @@ function TierEditor({ tier, index, onClose }: { tier: TierInfo | null; index: nu
     </AdminDrawer>
   )
 }
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Sales · 02 Tiers & prices, 03 Edit tier, 03d Price empty (02/12/2026: preço vazio, Save tier desabilitado)

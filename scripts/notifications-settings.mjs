@@ -14,10 +14,10 @@ const openPanel=async p=>{await bellBtn(p).click();await p.waitForTimeout(450);r
 {const ctx=await b.newContext({viewport:{width:1440,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message))
 await p.goto(BASE+"/admin/kairo/settings?tab=notifications",{waitUntil:"domcontentloaded"});await p.waitForTimeout(3000)
 ok('A blocos h3',(await p.locator('h3').allInnerTexts()).join('|')==='Always on|Activity','' + (await p.locator('h3').allInnerTexts()).join('|'))
-ok('A títulos dos painéis',await p.getByRole('heading',{name:'Daily summary'}).isVisible()&&await p.getByRole('heading',{name:'News from Traderhub'}).isVisible())
+ok('A títulos dos painéis',await p.getByRole('heading',{name:'Daily summary'}).isVisible()&&await p.getByRole('heading',{name:'News from TradeHub'}).isVisible())
 ok('A 3 obrigatórios sem switch',(await p.locator('section[aria-labelledby=notif-required] tbody tr').count())===3&&(await p.locator('section[aria-labelledby=notif-required] [role=switch]').count())===0)
 ok('A 4 alertas = 8 switches + 2 = 10',(await p.getByRole('switch').count())===10,String(await p.getByRole('switch').count()))
-const def={'Payment failed in the bell':'true','Payment failed by e-mail':'true','New sale in the bell':'true','New sale by e-mail':'false','Livestream reminder in the bell':'true','Livestream reminder by e-mail':'false','Upload finished in the bell':'true','Upload finished by e-mail':'false','Daily summary e-mail':'false','News from Traderhub by e-mail':'false'}
+const def={'Payment failed in the bell':'true','Payment failed by e-mail':'true','New sale in the bell':'true','New sale by e-mail':'false','Livestream reminder in the bell':'true','Livestream reminder by e-mail':'false','Upload finished in the bell':'true','Upload finished by e-mail':'false','Daily summary e-mail':'false','News from TradeHub by e-mail':'false'}
 let allDef=true;for(const [k,v] of Object.entries(def)){if((await st(p,k))!==v){allDef=false;ok('A padrão '+k,false,await st(p,k))}}ok('A todos os padrões',allDef)
 ok('A sem tag On em News',(await p.locator('text=/^On$/').count())===0)
 // B default panel
@@ -25,19 +25,20 @@ let panel=await openPanel(p);ok('B padrão 6 avisos',(await panel.locator('li').
 await sw(p,'Payment failed in the bell').click();await p.waitForTimeout(200)
 panel=await openPanel(p);ok('B failed off → 5 avisos',(await panel.locator('li').count())===5);ok('B tag 3 new',await panel.getByText('3 new').isVisible());await p.keyboard.press('Escape');await p.waitForTimeout(300)
 for(const n of ['New sale','Upload finished','Livestream reminder'])await sw(p,n+' in the bell').click()
-panel=await openPanel(p);ok('B todos off → 2 (journal + payout)',(await panel.locator('li').count())===2,String(await panel.locator('li').count()));ok('B tag 1 new',await panel.getByText('1 new').isVisible())
+panel=await openPanel(p);ok('B todos off → 2 (offer link + payout)',(await panel.locator('li').count())===2,String(await panel.locator('li').count()));ok('B tag 1 new',await panel.getByText('1 new').isVisible())
 // C filters
 const tab=async id=>{await panel.locator(`[data-tab=${id}]`).last().click({force:true});await p.waitForTimeout(250);return panel.locator('li').count()}
-ok('C Payments → 1 (payout)',(await tab('payments'))===1);ok('C Journal → 1',(await tab('journal'))===1);ok('C Students → 1 (journal)',(await tab('students'))===1);await tab('all')
+const names=(await panel.getByRole('tab').allInnerTexts()).map(t=>t.trim()).join('|');ok('C abas All, Payments, Students',names==='All|Payments|Students',names)
+ok('C Payments → 1 (payout)',(await tab('payments'))===1);ok('C Students → 1 (offer link)',(await tab('students'))===1);await tab('all')
 await panel.getByRole('button',{name:'Mark all read'}).click();await p.waitForTimeout(300)
 ok('B mark all read → sem tag e sem ponto',!(await panel.getByText(/\d new/).count())&&(await bellBtn(p).getAttribute('aria-label'))==='Notifications')
 ok('B mark all read desabilitado',await panel.getByRole('button',{name:'Mark all read'}).isDisabled())
 await p.keyboard.press('Escape');await p.waitForTimeout(300)
 // D persistence + news tag
-await sw(p,'News from Traderhub by e-mail').click();await p.waitForTimeout(200);ok('D tag On aparece',(await p.locator('text=/^On$/').count())===1)
+await sw(p,'News from TradeHub by e-mail').click();await p.waitForTimeout(200);ok('D tag On aparece',(await p.locator('text=/^On$/').count())===1)
 await sw(p,'Daily summary e-mail').click();await sw(p,'Payment failed by e-mail').click()
 await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(2500)
-ok('D persiste (news on, daily on, failed email off, failed bell off)',(await st(p,'News from Traderhub by e-mail'))==='true'&&(await st(p,'Daily summary e-mail'))==='true'&&(await st(p,'Payment failed by e-mail'))==='false'&&(await st(p,'Payment failed in the bell'))==='false')
+ok('D persiste (news on, daily on, failed email off, failed bell off)',(await st(p,'News from TradeHub by e-mail'))==='true'&&(await st(p,'Daily summary e-mail'))==='true'&&(await st(p,'Payment failed by e-mail'))==='false'&&(await st(p,'Payment failed in the bell'))==='false')
 // panel after reload: readState persisted? (read set is per session)
 panel=await openPanel(p);ok('D após reload painel 2 avisos',(await panel.locator('li').count())===2);await p.keyboard.press('Escape')
 // reenable all bells -> back to 6
@@ -53,7 +54,7 @@ await page.waitForURL("**/signup/about",{timeout:60000}).catch(async()=>{await p
 await page.getByRole("button",{name:"Skip"}).click();await page.waitForURL("**/signup/name");await page.waitForTimeout(2000)
 await page.locator("input[placeholder*='Lio']").fill("Notif Matrix Desk");await page.locator("[data-slot=checkbox]").click();await page.getByRole("button",{name:"Continue"}).click()
 await page.waitForURL("**/getting-started",{timeout:90000});const slug=page.url().split("/admin/")[1].split("/")[0]
-await page.goto(`${BASE}/admin/${slug}/settings?tab=notifications`,{waitUntil:"domcontentloaded"});await page.waitForTimeout(3000)
+await page.goto(`${BASE}/admin/${slug}/settings?tab=notifications`,{waitUntil:"domcontentloaded"});await page.getByRole('switch').first().waitFor()
 ok('E nova plataforma: página carrega com 10 switches',(await page.getByRole('switch').count())===10)
 const panel=await openPanel(page);ok('E painel vazio',await panel.getByText("You're all caught up").isVisible())
 await page.keyboard.press('Escape');await page.waitForTimeout(300)

@@ -47,7 +47,7 @@ Ordem de trabalho: shell, Overview, Students, Journal, Content, Downloads, Calen
 - Overview: banner em gradiente, chip "23 Online" e Go live dividido, 4 métricas do Figma, gráfico combo (barras + linha) com legenda, conteúdo em 3 colunas com queda por aula, "Needs you today" com botões de ação. Checklist de setup e aviso de amostra saíram desta tela.
 - Journal: tabela de pedidos (Student, Question, Trade, Rules, Waiting, Answer). A resposta abre numa sheet com o mesmo editor de antes.
 - Students, Content, Downloads, Calendar, Charts, Community, AI, Sales, Partners, Ranking, Settings: subtítulos, rótulos, colunas e botões do Figma.
-- Diferenças que ficaram de propósito: nome "TradeStats" no logo (Figma diz "Traderhub"), "View as student" no menu, botão "Bulk upload" em Content, aba "Affiliates" em Sales, Partners e Livestreams em tabela, Personality da AI em layout de formulário (Figma tem dois cartões).
+- Diferenças que ficaram de propósito: nome "TradeStats" no logo (Figma diz "Traderhub", agora "TradeHub"), "View as student" no menu, botão "Bulk upload" em Content, aba "Affiliates" em Sales, Partners e Livestreams em tabela, Personality da AI em layout de formulário (Figma tem dois cartões).
 
 ## Tabs, filters and buttons pass (10/11)
 - Tabs: bordered group, 2 px inside, 26 px tabs, open tab on `bg-raised`, counts in tertiary (Figma Toolbar > Tabs). One rule in `admin-v2.ts` for the legacy `TabsList` plus `AdminTabs` (now with `count`, `dot`).
@@ -186,7 +186,7 @@ Fora da seção mas parte do fluxo: Overview 02c e 03c, Students 03c, Settings 0
 
 **Fechamento do high ticket no código (20/11, noite):** o sino mostra, em tempo real, "Offer link opened" (só se o offer tem "Tell me when a link is opened") e "Offer paid" para links abertos ou pagos na sessão; o perfil do aluno com offer mostra a faixa "Instalment X of N failed · retrying …" com Review (Send payment link, Retry now, Pause access) e "Next payment … (retry)". Continua só no Figma ou em aberto: tiers exclusivos de offer em Layout for / Preview as (decisão do Gustavo), cobrança real e backend (protótipo).
 
-**Cenários de erro e acerto (20/11, noite):** mapa completo em `docs/high-ticket-flow.md` (20 cenários, ciclo de vida do link e das parcelas, sugestões para o backend). No Figma entraram 07d (cartão recusado) e 07e (offer indisponível) como variantes do Offer checkout. No protótipo: cartão recusado e confirmação do banco (botões "Prototype · what the payment returns"), offer apagado depois do envio, aviso de assinatura que termina, e Offers bloqueado enquanto Payouts não estiver conectado.
+**Cenários de erro e acerto (20/11, noite):** mapa completo em `docs/high-ticket-flow.md` (20 cenários, ciclo de vida do link e das parcelas, sugestões para o backend). No Figma entraram 07d (cartão recusado) e 07e (offer indisponível) como variantes do Offer checkout. No protótipo: cartão recusado e confirmação do banco (botões "What the payment returns" no painel de demo), offer apagado depois do envio, aviso de assinatura que termina, e Offers bloqueado enquanto Payouts não estiver conectado.
 
 ## Students: mapa do fluxo e decisões (revisão de 23/11/2026)
 
@@ -194,7 +194,7 @@ Fora da seção mas parte do fluxo: Overview 02c e 03c, Students 03c, Settings 0
 - Entrada: sidebar › Students, ⌘K (os 6 primeiros alunos abrem o perfil com `?open=<id>`), setas do Overview (KPIs Active/New students), Getting started (tarefa `invite`) e os alertas de pagamento (Payment issues).
 - Lista (`students/students.tsx`): KPIs → abas All/At risk/Invited/Paused → busca, Tier, Group, Sort → tabela (8 por página, rodapé `Showing 1–8 of 201`) → barra de seleção (Send a message, Move to tier, Add to group, Export). Estados: 01b sem alunos (plataforma nova), 01c seleção, 01d sem resultado.
 - Perfil (`student-profile.tsx`, drawer 540 px): Overview / Activity / Notes; callout de pagamento com menu Review (`ReviewMenu`); Pause/Resume access, Open journal, Send a message; Remove student (modal, Undo no toast). 02b comprador de oferta, 02e menu Review, 02f Remove student.
-- Importar ou convidar (`import-dialog.tsx`): 3 passos (Choose, Check columns ou Access, Invite); arquivo (CSV de exemplo), e-mails colados (conta só os novos: avisa os que já são alunos e os inválidos) e link. O protótipo não cria alunos na lista.
+- Importar ou convidar (`import-dialog.tsx`): 3 passos (Choose, Check columns ou Access, Invite); arquivo (CSV de exemplo), e-mails colados (conta só os novos: avisa os que já são alunos e os inválidos) e link. Importar cria alunos "Invited" na lista (ver abaixo).
 - Mensagem (`student-message.tsx`): um aluno ou a seleção; canal por radio (Discord só se todos têm Discord ligado).
 
 **Regras que não podem quebrar**
@@ -206,3 +206,23 @@ Fora da seção mas parte do fluxo: Overview 02c e 03c, Students 03c, Settings 0
 **Janelas de tempo (decisão 23/11, coordenador)**: Overview e Students mostram janelas diferentes de propósito e os dados de cada um ficam como estão. Overview: últimos 30 dias (Active students 194, New students 40, `KPI_SAMPLE`). Students: "Active this week" (86, atividade nos últimos 14 dias com 10 dias ou mais) e "joined this month" (14). Não alinhar os números: 12 dos 201 só foram convidados, então 194 ativos em 30 dias não cabe no roster sem mudar os dados.
 
 **Import or invite cria alunos (23/11)**: cada importação (arquivo de exemplo, e-mails colados) cria alunos "Invited" no topo da lista, guardados no navegador (`students-added`, via `useCommunityData`), com a contagem de alunos, Invited e a aba atualizadas. E-mails que já são alunos são pulados e avisados no hint. O CSV de exemplo usa 4 pessoas fora do roster (Rafael Quintero, Greta Lindholm, Samir Haddad, Elodie Marchand), igual ao Figma 03.
+
+## Fundação compartilhada (Fase 0, 25/11/2026)
+
+- **Abas e segmented** (`ui/tabs.tsx`, `ui/segment-group.tsx`, Editor `fields/controls.tsx`): o rótulo do botão fica com `opacity-0`, não `invisible`, para o leitor de tela ter o nome.
+- **Tabelas** (`ui/data-table.tsx`, `ui/table.tsx`): o painel tem `min-h-fit` (não encolhe nem corta linhas em modal baixo). `AdminTr` com `onClick` recebe foco e aceita Enter e Espaço quando o nome da linha (1ª ou 2ª célula) não é link nem botão.
+- **Relógio único** (`lib/clock.ts`): quarta 12/11/2025, 10:23. `NOW`, `TODAY_ISO`, `demoNow()` (para o que é carimbado na hora) e `TODAY_LONG`. Ranking usa o mesmo dia: November discipline cup 15–30/11, October consistency cup 1–31/10.
+- **"Prototype" fora do produto**: o resultado do pagamento e a dica do código por e-mail ficam no painel de demo (botão "Demo settings", `components/prototype/screen-controls.tsx`).
+- **Seleção no Editor** (`design/states.ts`, `TILE_ON`): borda `color/control/on` sobre fundo neutro; sem preenchimento laranja.
+- **Pessoas e pagamentos**: `lib/data/payment-alerts.ts` é a fonte. Transactions monta as linhas com pagamento a resolver a partir dele (Failed 2, Disputed 1); o perfil do aluno lê a próxima tentativa; Alex Moreau é Inner Circle (€49), sem grupo; Futures A segue com 12.
+
+| Cenário simulado | Resultado |
+|---|---|
+| Disputa (Jonas Weber) | Disputed 1, Answer the dispute |
+| Falha sem novas tentativas (Priya, Tom) | Failed 2, Send payment link |
+| Em nova tentativa (Alex, Marco) | Retrying; perfil mostra quando |
+| Pagamento recusado / banco pede confirmação / pago | escolhido no painel de demo, no checkout da oferta |
+| Mês anterior em Transactions | "Older months aren't available here yet." |
+| Import em janela baixa | o corpo do modal rola; nenhuma linha cortada |
+
+Teste: `scripts/shared-foundation.mjs`.

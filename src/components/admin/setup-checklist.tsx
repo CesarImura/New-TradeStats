@@ -119,7 +119,7 @@ export function useSetupTasks(): Task[] {
 
 /** The how-to for each step, a few plain lines; shown at the top of its screen until done or closed. */
 const TIPS: Partial<Record<TaskId, { title: string; steps: string[]; action?: string }>> = {
-  membership: { title: "Your first membership", steps: ["Open a tier to set its name, price and trial.", "Free tiers work without payouts.", "Add a second tier any time; students upgrade and pay the difference."] },
+  membership: { title: "Your first membership", steps: ["Open a tier to set its name, price and trial.", "Free tiers work without payouts.", "Add a second tier anytime; students upgrade and pay the difference."] },
   course: { title: "Your first course", steps: ["Bulk upload drops a whole folder (we suggest modules and lessons from the file names), or start with New course.", "Publish the course: Publish course, at the top of the course.", "Publish at least one lesson: open it, then Access and publishing → Published. This step is done once the course and a lesson are both published."] },
   live: { title: "Your first live session", steps: ["Click New event, or a time in the calendar.", "Pick live, call or workshop, and who can join.", "Students get reminders and see it in their own time zone."] },
   payouts: { title: "Connecting payouts", steps: ["Four short steps: country, about you, bank account and an ID check.", "About five minutes. Money arrives every Monday.", "Only paid tiers need it."] },

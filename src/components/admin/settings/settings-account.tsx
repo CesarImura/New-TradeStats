@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table"
 import { cn } from "@/lib/utils"
 import { Field, useCommunityData } from "../kit"
-import { AdminButton, AdminModal, Panel, PanelHeader, Tag } from "../ui"
+import { AdminButton, AdminField, AdminModal, Panel, PanelHeader, Tag, adminControl } from "../ui"
 import { SettingsPage, DataCard, Segmented, RowMenu } from "./settings-parts"
 
 // ---------- ADM-50
@@ -17,23 +17,31 @@ import { SettingsPage, DataCard, Segmented, RowMenu } from "./settings-parts"
 export function Tax() {
   const { coach } = useCoach()
   const [vat, setVat] = useCommunityData<"included" | "added">(coach.slug, "vat-mode", "included")
+  // Kept per platform and saved as you type, so what is typed is still there next time (scenario SET-T1).
+  const [inv, setInv] = useCommunityData<Record<string, string>>(coach.slug, "tax-v2", {
+    name: `${coach.name} GmbH`,
+    vat: "DE 312 456 789",
+    address: "Bahnhofstrasse 1, 8001 Zürich",
+    start: "NT-2025-0001",
+  })
+  const bind = (k: string) => ({ value: inv[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => setInv((c) => ({ ...c, [k]: e.target.value })) })
   return (
     <SettingsPage title="Invoices and VAT" text="What appears on the invoices students get.">
       <Panel>
         <PanelHeader title="On your invoices" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Legal name">
-            <Input defaultValue={`${coach.name} GmbH`} />
+            <Input {...bind("name")} />
           </Field>
           <Field label="VAT number">
-            <Input defaultValue="DE 312 456 789" />
+            <Input {...bind("vat")} />
           </Field>
         </div>
         <Field label="Address">
-          <Input defaultValue="Bahnhofstrasse 1, 8001 Zürich" />
+          <Input {...bind("address")} />
         </Field>
         <Field label="Invoice number starts at">
-          <Input defaultValue="NT-2025-0001" />
+          <Input {...bind("start")} />
         </Field>
       </Panel>
       <Panel>
@@ -51,14 +59,20 @@ type Member = { name: string; initials: string; email: string; role: "Owner" | "
 
 const TEAM_V2: Member[] = [
   { name: "Kairo Fernandes", initials: "KF", email: "kairo@kairofx.trading", role: "Owner", can: "Everything" },
-  { name: "Ana Ribeiro", initials: "AR", email: "ana@kairofx.trading", role: "Coach", can: "Content, Journal, Livestreams" },
-  { name: "Leo Martins", initials: "LM", email: "leo@kairofx.trading", role: "Moderator", can: "Community, Journal" },
+  { name: "Ana Ribeiro", initials: "AR", email: "ana@kairofx.trading", role: "Coach", can: "Content, Livestreams" },
+  { name: "Leo Martins", initials: "LM", email: "leo@kairofx.trading", role: "Moderator", can: "Community" },
   { name: "Rui Costa", initials: "RC", email: "rui@gmail.com", role: "Moderator", can: "Moderator", invited: "sent 2 d ago" },
 ]
 
+/** Other platforms do not have Kairo's people: they start with the owner alone (scenario SET-M1). */
+const ownerOnly = (name: string, slug: string): Member[] => [
+  { name, initials: name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), email: `${slug.replace(/[^a-z0-9]/g, "")}@example.com`, role: "Owner", can: "Everything" },
+]
+const TEAM_LIMIT = 5
+
 const ROLE_OPTIONS = [
-  ["Coach", "Edits content, answers the journal, goes live"],
-  ["Moderator", "Keeps the community and journal in order"],
+  ["Coach", "Edits content, goes live"],
+  ["Moderator", "Keeps the community in order"],
 ] as const
 
 const MATRIX = [
@@ -66,9 +80,15 @@ const MATRIX = [
   ["Moderator", "View", "Edit", "—", "—"],
 ]
 
+/** The team of the open platform; Team and Plan read the same list. */
+function useTeam() {
+  const { coach } = useCoach()
+  return useCommunityData<Member[]>(coach.slug, "team-v2", coach.slug === "kairo" ? TEAM_V2 : ownerOnly(coach.coachName, coach.slug))
+}
+
 export function Team() {
   const { coach } = useCoach()
-  const [team, setTeam] = useCommunityData<Member[]>(coach.slug, "team-v2", TEAM_V2)
+  const [team, setTeam] = useTeam()
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<"Coach" | "Moderator">("Moderator")
@@ -78,12 +98,18 @@ export function Team() {
     document.addEventListener("settings:invite", onInvite)
     return () => document.removeEventListener("settings:invite", onInvite)
   }, [])
+  const [removing, setRemoving] = useState<Member | null>(null)
+  const clean = email.trim().toLowerCase()
+  const duplicate = team.some((m) => m.email.toLowerCase() === clean)
+  const full = team.length >= TEAM_LIMIT
+  const error = duplicate ? "This person is already on the team." : full ? `Your plan has room for ${TEAM_LIMIT} people. Remove someone or change plan.` : undefined
   const send = () => {
+    if (duplicate || full) return
     const name = email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-    setTeam((t) => [...t, { name, initials: name.slice(0, 2).toUpperCase(), email, role, can: role, invited: "sent just now" }])
+    setTeam((t) => [...t, { name, initials: name.slice(0, 2).toUpperCase(), email: clean, role, can: role, invited: "sent just now" }])
     setOpen(false)
     setEmail("")
-    toast(`Invite sent to ${email}`)
+    toast(`Invite sent to ${clean}`)
   }
   return (
     <SettingsPage title="Team and roles" text={`People who help you run ${coach.name}.`}>
@@ -127,7 +153,7 @@ export function Team() {
                     items={[
                       ...(m.invited ? [{ text: "Resend invite", onClick: () => toast(`Invite sent again to ${m.email}`) }] : []),
                       { text: m.role === "Coach" ? "Make moderator" : "Make coach", onClick: () => setTeam((t) => t.map((x) => (x.email === m.email ? { ...x, role: m.role === "Coach" ? "Moderator" : "Coach" } : x))) },
-                      { text: "Remove", onClick: () => setTeam((t) => t.filter((x) => x.email !== m.email)) },
+                      { text: "Remove", onClick: () => setRemoving(m) },
                     ]}
                   />
                 )}
@@ -166,14 +192,14 @@ export function Team() {
       <AdminModal open={open} onOpenChange={setOpen} title="Invite to the team" subtitle="They get an e-mail with a link to join." footer={<><AdminButton hierarchy="ghost" onClick={() => setOpen(false)}>
               Cancel
             </AdminButton>
-            <AdminButton disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onClick={send}>
+            <AdminButton disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || duplicate || full} onClick={send}>
               Send invite
             </AdminButton></>}>
           
           <div className="grid gap-4">
-            <Field label="E-mail">
-              <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="rui@gmail.com" />
-            </Field>
+            <AdminField label="E-mail" error={clean && (duplicate || full) ? error : undefined}>
+              {(p) => <input {...p} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="rui@gmail.com" className={cn(adminControl, "h-11")} />}
+            </AdminField>
             <div role="radiogroup" aria-label="Role" className="grid gap-2">
               <span className="t-caption-medium">Role</span>
               {ROLE_OPTIONS.map(([r, text]) => (
@@ -199,6 +225,27 @@ export function Team() {
           
         
 </AdminModal>
+      <AdminModal
+        open={!!removing}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${removing?.name ?? ""}?`}
+        subtitle="They lose access to the admin right away. You can invite them again later."
+        footer={<><AdminButton hierarchy="ghost" onClick={() => setRemoving(null)}>
+              Cancel
+            </AdminButton>
+            <AdminButton
+              onClick={() => {
+                if (!removing) return
+                setTeam((t) => t.filter((x) => x.email !== removing.email))
+                toast(`${removing.name} removed from the team`)
+                setRemoving(null)
+              }}
+            >
+              Remove
+            </AdminButton></>}
+      >
+        <p className="t-body-m text-a-text-2">{removing?.email}</p>
+      </AdminModal>
     </SettingsPage>
   )
 }
@@ -211,8 +258,9 @@ const INVOICES = [
 ]
 
 export function Plan() {
+  const [team] = useTeam()
   return (
-    <SettingsPage title="Your plan with us" text="What you pay Traderhub.">
+    <SettingsPage title="Your plan with us" text="What you pay TradeHub.">
       <Panel>
         <PanelHeader title="Plan" />
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -225,7 +273,7 @@ export function Plan() {
           </AdminButton>
         </div>
         <div className="grid gap-4 pt-2 sm:grid-cols-3">
-          {[["Students", "189 / 500"], ["Storage", "42 / 100 GB"], ["Team", "4 / 5"]].map(([l, v]) => (
+          {[["Students", "189 / 500"], ["Storage", "42 / 100 GB"], ["Team", `${team.length} / ${TEAM_LIMIT}`]].map(([l, v]) => (
             <div key={l} className="grid gap-1">
               <span className="t-micro text-a-text-3">{l}</span>
               <span className="t-heading-xl">{v}</span>
@@ -271,7 +319,7 @@ export function Plan() {
               </TableCell>
               <TableCell className="text-right">
                 <AdminButton hierarchy="ghost" size="md" onClick={() => toast("Invoice downloaded")}>
-                  <Download /> Download
+                  Download <Download />
                 </AdminButton>
               </TableCell>
             </TableRow>
@@ -282,3 +330,5 @@ export function Plan() {
   )
 }
 
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Settings · 09b Remove, 10b Already on the team, 10c Team is full

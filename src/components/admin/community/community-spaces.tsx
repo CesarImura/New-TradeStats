@@ -114,7 +114,7 @@ export function RulesPanel({ rules, setRules }: { rules: string[]; setRules: (n:
         ))}
       </ol>
       <AdminButton hierarchy="ghost" size="md" className="w-fit" onClick={() => (setRules((l) => [...l, ""]), setEdit(rules.length))}>
-        <Plus /> Add rule
+        Add rule <Plus />
       </AdminButton>
     </Panel>
   )
@@ -135,7 +135,7 @@ export function SpaceDialog({ space, onClose, onSave }: { space: Space | "new" |
   const shown = space ?? last
   const slug = name.trim().replace(/^#\s*/, "").toLowerCase().replace(/\s+/g, "-")
   return (
-    <AdminModal open={!!space} onOpenChange={(o) => !o && onClose()} title={shown === "new" ? "New space" : "Edit space"} subtitle="A topic your students can post in and filter the feed by." className="sm:max-w-[480px]"
+    <AdminModal open={!!space} onOpenChange={(o) => !o && onClose()} title={shown === "new" ? "New space" : "Edit space"} subtitle="A topic your students can post in and filter the feed by." size="md"
       footer={
         <div className="flex w-full items-center gap-2">
           <span aria-hidden className="h-px min-w-px flex-1" />
@@ -157,3 +157,5 @@ export function SpaceDialog({ space, onClose, onSave }: { space: Space | "new" |
   )
 }
 
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Community · 03 Spaces & rules, 03b New space, 03c Pick tiers

@@ -1,10 +1,10 @@
-# Famílias de componentes da página Components (283:9649), 21/11/2026, via MCP (scripts/maps/figma-export-components.js).
+# Famílias de componentes da página Components (283:9649), 21/11/2026, atualizado em 02/12/2026 (+Admin · 12 Covers; Callout com Show Secondary Action), via MCP (scripts/maps/figma-export-components.js).
 # id|nome|seção|variantes|propriedades|tem descrição (1/0)
 1096:2363|Admin / _Base Logo|Admin · 01 Brand|1|Show Wordmark|1
 1096:2456|Admin / Logo|Admin · 01 Brand|5|Tone|1
 572:28448|Admin / _Base Button|Admin · 02 Actions|8|Show Label,Label Text,Show L Icon,L Icon,Show R Icon,R Icon,Size,Icon Only|1
 572:28569|Admin / Button|Admin · 02 Actions|18|Hierarchy,State|1
-693:1911|Admin / _Base Field|Admin · 03 Forms|5|Show Label,Label Text,Show Optional,Show L Icon,L Icon,Value Text,Show Trailing,Trailing Text,Show R Icon,R Icon,Show Hint,Hint Text,Show Control,Show Prefix,Prefix Text,Show Action,Show Hint Icon,Hint Icon,Size,Type|1
+693:1911|Admin / _Base Field|Admin · 03 Forms|5|Show Label,Label Text,Show Optional,Show L Icon,L Icon,Value Text,Show Trailing,Trailing Text,Show R Icon,R Icon,Show Hint,Hint Text,Show Control,Show Prefix,Prefix Text,Show Action,Show Hint Icon,Hint Icon,Show Label Hint,Label Hint Text,Size,Type|1
 693:2023|Admin / Field|Admin · 03 Forms|5|State|1
 545:71|Admin / Checkbox|Admin · 03 Forms|9|Checked,State|1
 545:76|Admin / Radio|Admin · 03 Forms|6|Checked,State|1
@@ -51,7 +51,7 @@
 549:136|Admin / Drawer|Admin · 05 Layout|1|Body,Title Text,Show Subtitle,Subtitle Text,Show Footer,Footer Actions,Header Actions,Show Header Actions|1
 753:38236|Admin / Divider|Admin · 05 Layout|1||1
 548:160|Admin / Empty state|Admin · 05 Layout|1|Actions,Title Text,Description Text,Empty Icon|1
-1351:2783|Admin / Empty state · Compact|Admin · 05 Layout|1|Text|1
+1351:2783|Admin / Empty state · Compact|Admin · 05 Layout|1|Text,Show Action|1
 736:1970|Admin / _Base Media card|Admin · 06 Cards & lists|2|Visual,Show Status,Status Text,Status Action,Title,Subtitle,Show Subtitle,Meta,Stats,Show Stats,Show Scheduled icon,Size|1
 736:2101|Admin / Media card|Admin · 06 Cards & lists|2|State|1
 557:243|Admin / Lesson card|Admin · 06 Cards & lists|1|Title Text|1
@@ -80,7 +80,7 @@
 687:1927|Admin / Progress item|Admin · 08 Data display|1||1
 583:520|Admin / _Base Metric|Admin · 08 Data display|2|Label Text,Value Text,Show Delta,Delta Text,Show Icon,Icon,Size|1
 583:539|Admin / Metric|Admin · 08 Data display|3|Tone|1
-583:540|Admin / _Base Callout|Admin · 08 Data display|1|Message Text,Show Action|1
+583:540|Admin / _Base Callout|Admin · 08 Data display|1|Message Text,Show Action,Show Secondary Action|1
 583:614|Admin / Callout|Admin · 08 Data display|5|Tone|1
 590:585|Admin / _Base Step indicator|Admin · 08 Data display|4|Number Text,Show Number,Show Check,Show Lock,Size|1
 590:600|Admin / Step indicator|Admin · 08 Data display|8|State,Tone|1
@@ -92,6 +92,8 @@
 756:38441|Admin / Chart bar|Admin · 09 Charts|3|Tone|1
 756:38442|Admin / Bar chart|Admin · 09 Charts|1|Bars,Show Y axis,Max Tick,Mid Tick,Min Tick,Show Grid|1
 596:1316|Admin / Chart preview|Admin · 09 Charts|4|Series|1
+2101:3114|Admin / Cover|Admin · 12 Covers|50|Show Eyebrow,Eyebrow Text,Show Title,Title Text,Show Subtitle,Subtitle Text,Show Chip,Chip Text,Show Picture,Format,Series,Theme|1
+2101:3115|Admin / Lesson thumb|Admin · 12 Covers|10|Show Eyebrow,Eyebrow Text,Show Title,Title Text,Show Chip,Chip Text,Show Picture,Series,Theme|1
 745:38098|Admin / _Base Dropzone|Admin · 10 Files|2|Show Icon,Icon,Title Text,Show Hint,Hint Text,Size|1
 745:38118|Admin / Dropzone|Admin · 10 Files|4|State|1
 767:38959|Admin / _Base File icon|Admin · 10 Files|3|Label Text,Size|1
@@ -162,3 +164,5 @@
 209:3722|Widget / Compare row|Terminal · 05 Data display|6|Row|1
 221:3917|Widget / Courses / Bars|Terminal · 05 Data display|3|Columns|1
 221:4087|Widget / Continue lesson / Progress|Terminal · 05 Data display|2|Columns|1
+3036:3181|Admin / _Base Disclosure|Editor · 02 Controls|1|Label Text,Icon|0
+3036:3366|Admin / Disclosure|Editor · 02 Controls|4|Open,State|1

@@ -1,18 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Download, MoreHorizontal, Trash2, Upload } from "@/components/icons"
+import { Download, MoreHorizontal, RotateCcw, Trash2, Upload } from "@/components/icons"
 import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Switch } from "@/components/ui/switch"
 import { useTiers } from "@/lib/data/access"
-import { DOWNLOAD_CATEGORIES, categoryLabel, daysAgo, saveDownloads, shortDate, useDownloads, type DownloadCategory, type DownloadFile, type DownloadItem } from "@/lib/data/downloads"
+import { DOWNLOAD_CATEGORIES, canDownload, categoryLabel, daysAgo, saveDownloads, shortDate, todayIso, useDownloads, type DownloadCategory, type DownloadFile, type DownloadItem } from "@/lib/data/downloads"
 import { useCatalog } from "@/lib/data/learning"
-import { NOW } from "@/lib/data/schedule"
-import { localIso } from "../content/course-parts"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "../kit"
 import { AdminSelect, AdminButton, AdminDrawer, AdminField, AdminFilter, AdminSearch, AdminSegmented, AdminTable, AdminTableFooter, AdminTableHead, AdminTabs, AdminTd, AdminTh, AdminToolbar, AdminTr, Callout, Dropzone, EmptyState, FileIcon, FileItem, Tag, adminControl } from "../ui"
@@ -35,6 +33,14 @@ const TYPES: Record<string, string> = {
   jpg: "Image",
 }
 
+/** What the simulated upload refuses (Figma Downloads 02c and 02d): programs that run on their own, and anything over the limit. */
+const BLOCKED = new Set(["exe", "bat", "cmd", "msi", "sh", "dmg", "app", "jar", "scr", "com"])
+const MAX_MB = 50
+const problemOf = (f: File) =>
+  BLOCKED.has(f.name.split(".").pop()?.toLowerCase() ?? "") ? "This file type isn't allowed · use a PDF, Zip or script" : f.size === 0 ? "This file is empty · choose another" : f.size > MAX_MB * 1024 * 1024 ? `Too large · max ${MAX_MB} MB, try a Zip` : ""
+/** Versions are numbers and dots ("1.0", "2.4.1"). */
+const VERSION = /^\d+(\.\d+)*$/
+const TITLE_MAX = 80
 const sizeOf = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 const fileOf = (f: File): DownloadFile => ({ name: f.name, size: sizeOf(f.size), type: TYPES[f.name.split(".").pop()?.toLowerCase() ?? ""] ?? "File" })
 const ago = (iso: string) => {
@@ -46,9 +52,9 @@ const count = (id: string) => ([...id].reduce((n, c) => n + c.charCodeAt(0), 0) 
 const HEAD = "!h-[34px] !text-[11px] !leading-[14px]"
 const TABS = [{ id: "all", label: "All" }, ...DOWNLOAD_CATEGORIES.map((c) => ({ id: c.id as string, label: c.label })), { id: "lesson", label: "Lesson files" }]
 
-type Row = { id: string; title: string; sub: string; name: string; tag: string; version: string; who: string; whoIds: string[]; updated: string; date: string; downloads: number; item?: DownloadItem }
+type Row = { id: string; title: string; sub: string; name: string; tag: string; version: string; who: string; whoIds: string[]; updated: string; date: string; downloads: number; item?: DownloadItem; course?: string }
 
-/** Downloads (Figma 532:7152, 01 List, 02 Upload a file, 03 No files yet): files beyond the ones attached to a lesson, and the lesson files from Content. */
+/** Downloads (Figma 532:7152, 01 List, 02 Upload a file, 03 No files yet): files beyond the ones attached to a lesson, and the lesson files from Content. Figma 'Downloads · 01 List'. */
 export function DownloadsAdmin() {
   const { coach, base } = useCoach()
   const items = useDownloads(coach)
@@ -58,25 +64,35 @@ export function DownloadsAdmin() {
   const [q, setQ] = useState("")
   const [tierSel, setTierSel] = useState("all")
   const [editing, setEditing] = useState<DownloadItem | "new" | null>(null)
+  // The listed tiers are the lowest that get the file, so the column names the lowest one and says "and up" when pricier tiers get it too.
   // A tier that was deleted or never existed here is left out instead of showing its id.
-  const tierName = (d: DownloadItem) => (d.tiers.length === 0 ? "Everyone" : d.tiers.flatMap((id) => tiers.find((t) => t.id === id)?.name ?? []).join(", ") || "No tier yet")
+  const tierName = (d: DownloadItem) => {
+    if (d.tiers.length === 0) return "Everyone"
+    const at = d.tiers.map((id) => tiers.findIndex((t) => t.id === id)).filter((i) => i >= 0)
+    if (at.length === 0) return "No tier yet"
+    const low = Math.min(...at)
+    return `${tiers[low].name}${low < tiers.length - 1 ? " and up" : ""}`
+  }
 
-  const own: Row[] = items.map((d) => ({ id: d.id, title: d.title, sub: d.file.type, name: d.file.name, tag: categoryLabel(d.category), version: `v${d.version}`, who: tierName(d), whoIds: d.tiers, updated: ago(d.updated), date: shortDate(d.updated), downloads: count(d.id), item: d }))
-  const lesson: Row[] = catalog.courses.flatMap((c) =>
-    c.modules.flatMap((m) =>
-      m.lessons.flatMap((l, i) => l.downloads.map((f, k) => ({ id: `${l.id}-${k}`, title: f.name.replace(/\.[^.]+$/, ""), sub: `${TYPES[f.name.split(".").pop()?.toLowerCase() ?? ""] ?? "File"} · from ${c.title} · Lesson ${i + 1}`, name: f.name, tag: "Lesson file", version: "—", who: "All tiers", whoIds: [], updated: "—", date: "", downloads: count(l.id) })))
+  const own: Row[] = items.map((d) => ({ id: d.id, title: d.title, sub: d.file.type, name: d.file.name, tag: categoryLabel(d.category), version: `v${d.version}`, who: tierName(d), whoIds: d.tiers, updated: ago(d.updated), date: shortDate(d.updated), downloads: d.downloads ?? count(d.id), item: d }))
+  // Only what students can open: published lessons of published courses (a draft or archived one would say "All tiers" for a file nobody can get).
+  const lesson: Row[] = catalog.courses
+    .filter((c) => c.status === "published")
+    .flatMap((c) =>
+      c.modules.flatMap((m) =>
+        m.lessons.filter((l) => l.status === "published").flatMap((l) => l.downloads.map((f, k) => ({ id: `${l.id}-${k}`, title: f.name.replace(/\.[^.]+$/, ""), sub: `${TYPES[f.name.split(".").pop()?.toLowerCase() ?? ""] ?? "File"} · from ${c.title} · ${l.title}`, name: f.name, tag: "Lesson file", version: "—", who: "All tiers", whoIds: [], updated: "—", date: "", downloads: count(l.id), course: c.id }))),
+      ),
     )
-  )
   const all = [...own, ...lesson]
   const rows = all.filter((r) => {
     const g = r.item ? r.item.category : "lesson"
-    return (tab === "all" || tab === g) && (tierSel === "all" || r.whoIds.length === 0 || r.whoIds.includes(tierSel)) && (!q || `${r.title} ${r.name}`.toLowerCase().includes(q.toLowerCase()))
+    return (tab === "all" || tab === g) && (tierSel === "all" || canDownload({ tiers: r.whoIds }, tierSel, tiers.map((t) => t.id))) && (!q.trim() || `${r.title} ${r.name}`.toLowerCase().includes(q.trim().toLowerCase()))
   })
   const remove = (d: DownloadItem) => {
     saveDownloads(coach, (l) => l.filter((x) => x.id !== d.id))
     toast(`${d.title} deleted`, { action: { label: "Undo", onClick: () => saveDownloads(coach, (l) => [d, ...l]) } })
   }
-  const upload = (hierarchy?: "secondary") => <AdminButton hierarchy={hierarchy} onClick={() => setEditing("new")}><Upload /> Upload a file</AdminButton>
+  const upload = (hierarchy?: "secondary") => <AdminButton hierarchy={hierarchy} onClick={() => setEditing("new")}>Upload a file <Upload /></AdminButton>
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
@@ -100,7 +116,7 @@ export function DownloadsAdmin() {
           {rows.length === 0 ? (
             <EmptyState icon={Download} title="No files match" description="Clear the search or the filters." />
           ) : (
-            <AdminTable minWidth={980} footer={<AdminTableFooter>Lesson files come from Content and are grouped by course</AdminTableFooter>}>
+            <AdminTable minWidth={980} footer={<AdminTableFooter>Lesson files come from Content, in course order</AdminTableFooter>}>
               <AdminTableHead>
                 {/* Figma Downloads 01: head 34px with the Micro (11px) label; columns 148, 87, 118, 106, 106 and 28 wide with 16px between. */}
                 <AdminTh className={HEAD}>File</AdminTh>
@@ -139,7 +155,7 @@ export function DownloadsAdmin() {
                               <DropdownMenuItem variant="destructive" onClick={() => remove(r.item!)}><Trash2 /> Delete</DropdownMenuItem>
                             </>
                           ) : (
-                            <DropdownMenuItem render={<Link href={`${base}/content`} />}>Open in Content</DropdownMenuItem>
+                            <DropdownMenuItem render={<Link href={`${base}/content${r.course ? `/${r.course}` : ""}`} />}>Open in Content</DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -157,7 +173,7 @@ export function DownloadsAdmin() {
   )
 }
 
-/** Downloads · 02 Upload a file (Figma 1485:100254): the file first, then what it is and who gets it. */
+/** Downloads · 02 Upload a file (Figma 1485:100254): the file first, then what it is and who gets it. Figma 'Downloads · 02 Upload a file'. */
 function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => void }) {
   const { coach } = useCoach()
   const tiers = useTiers(coach)
@@ -170,22 +186,63 @@ function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => v
   const [pick, setPick] = useState((item?.tiers.length ?? 0) > 0)
   const [file, setFile] = useState<DownloadFile | undefined>(item?.file)
   const [notify, setNotify] = useState(item?.notify ?? true)
+  const [problem, setProblem] = useState("")
+  const [phase, setPhase] = useState<"idle" | "uploading" | "failed">("idle")
+  const [progress, setProgress] = useState(0)
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  // The title taken from the file name follows the file; one the coach typed stays.
+  const autoTitle = useRef("")
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
+  const others = useDownloads(coach)
+  // The same name already in Downloads is allowed (a second copy), but the coach is told before it happens.
+  const twin = file && !problem && file !== item?.file ? others.find((x) => x.file.name === file.name && x.id !== item?.id) : undefined
   const take = (f?: File) => {
     if (!f) return
     setFile(fileOf(f))
-    if (!title) setTitle(f.name.replace(/\.[^.]+$/, ""))
+    setProblem(problemOf(f))
+    setPhase("idle")
+    if (!title.trim() || title === autoTitle.current) {
+      autoTitle.current = f.name.replace(/\.[^.]+$/, "")
+      setTitle(autoTitle.current)
+    }
   }
-  const missing = !title.trim() || !file || (pick && chosen.length === 0)
+  const clearFile = () => (setFile(undefined), setProblem(""), setPhase("idle"), setProgress(0))
+  const badVersion = version.trim() !== "" && !VERSION.test(version.trim())
+  const missing = !title.trim() || !file || !!problem || badVersion || (pick && chosen.length === 0)
   const close = () => {
+    if (timer.current) clearInterval(timer.current)
     setOpen(false)
     setTimeout(onClose, 250)
   }
-  const save = () => {
-    if (missing || !file) return
-    const next: DownloadItem = { id: item?.id ?? `d${Date.now()}`, title: title.trim(), description: description.trim(), category, file, version: version.trim() || "1.0", updated: localIso(NOW).slice(0, 10), tiers: pick ? chosen : [], cover: item?.cover ?? Math.floor(Math.random() * 5), notify }
+  const commit = () => {
+    if (!file) return
+    const next: DownloadItem = { id: item?.id ?? `d${Date.now()}`, title: title.trim(), description: description.trim(), category, file, version: version.trim() || "1.0", updated: todayIso(), downloads: item ? item.downloads : 0, tiers: pick ? chosen : [], cover: item?.cover ?? Math.floor(Math.random() * 5), notify }
     saveDownloads(coach, (l) => (item ? l.map((x) => (x.id === item.id ? next : x)) : [next, ...l]))
     toast(item ? `${next.title} updated` : `${next.title} added`, { description: notify ? "Students get a notification." : undefined })
     close()
+  }
+  // Simulated upload: the bar runs, and it stops at 64% when the browser is offline or the file name says "fail", so the failed state can be tried.
+  const save = () => {
+    if (missing || !file) return
+    if (file === item?.file) return commit()
+    setPhase("uploading")
+    setProgress(0)
+    const fails = !navigator.onLine || /fail/i.test(file.name)
+    let at = 0
+    timer.current = setInterval(() => {
+      at = Math.min(100, at + 9)
+      if (fails && at >= 64) {
+        if (timer.current) clearInterval(timer.current)
+        setProgress(64)
+        setPhase("failed")
+        return
+      }
+      setProgress(at)
+      if (at >= 100) {
+        if (timer.current) clearInterval(timer.current)
+        setTimeout(commit, 200)
+      }
+    }, 110)
   }
 
   return (
@@ -199,18 +256,26 @@ function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => v
         <div className="flex w-full items-center gap-2">
           <AdminButton hierarchy="ghost" onClick={close}>Cancel</AdminButton>
           <span aria-hidden className="h-px min-w-px flex-1" />
-          <AdminButton disabled={missing} onClick={save}>{item ? "Save" : "Upload"}</AdminButton>
+          <AdminButton disabled={missing || phase === "uploading"} onClick={save}>{phase === "failed" ? "Try again" : item ? "Save" : "Upload"}</AdminButton>
         </div>
       }>
       {file ? (
-        <FileItem name={file.name} status="done" meta={file.size} trailing={<AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`Remove ${file.name}`} onClick={() => setFile(undefined)}><Trash2 /></AdminButton>} />
+        <FileItem
+          name={file.name}
+          meta={file.size}
+          status={problem || phase === "failed" ? "error" : phase === "uploading" ? "uploading" : "done"}
+          statusText={problem || (phase === "failed" ? "Upload failed · check your connection" : file !== item?.file && phase === "idle" ? "Ready to upload" : undefined)}
+          progress={phase === "idle" ? undefined : progress}
+          trailing={phase === "uploading" ? undefined : phase === "failed" ? <AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`Try ${file.name} again`} onClick={save}><RotateCcw /></AdminButton> : <AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`Remove ${file.name}`} onClick={clearFile}><Trash2 /></AdminButton>}
+        />
       ) : (
-        <Dropzone title="Drop a file here, or click to choose" hint="Only the name and size are kept in this prototype." onFiles={(f) => take(f[0])} />
+        <Dropzone title="Drop a file here, or click to choose" hint={`Up to ${MAX_MB} MB.`} onFiles={(f) => take(f[0])} />
       )}
+      {twin && <Callout tone="warning">{twin.file.name} is already in Downloads (v{twin.version}). Uploading adds a second file.</Callout>}
       <hr className="m-0 h-px shrink-0 border-0 bg-a-border-subtle" />
       <div className="flex flex-col gap-4">
         <AdminField label="Title">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Session levels indicator" className={cn(adminControl, "h-11")} />
+          <input value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} placeholder="Session levels indicator" className={cn(adminControl, "h-11")} />
         </AdminField>
         <AdminField label="Description">
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What it is and how to use it" className={cn(adminControl, "h-11")} />
@@ -220,7 +285,7 @@ function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => v
             <span className="t-caption text-a-text">Category</span>
             <AdminSelect ariaLabel="Category" value={category} onValueChange={(v) => setCategory(v as DownloadCategory)} options={DOWNLOAD_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
           </div>
-          <AdminField label="Version">
+          <AdminField label="Version" error={badVersion ? "Use numbers and dots, like 1.2" : undefined}>
             <input value={`v${version}`} onChange={(e) => setVersion(e.target.value.replace(/^v+/i, ""))} inputMode="decimal" className={cn(adminControl, "h-11 tabular-nums")} />
           </AdminField>
         </div>
@@ -229,7 +294,7 @@ function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => v
       <div className="flex flex-col gap-4">
         <div className="grid gap-1.5">
           <span className="t-caption text-a-text">Who gets it</span>
-          <AdminSegmented label="Who gets it" value={pick ? "tiers" : "all"} onChange={(v) => (setPick(v === "tiers"), v === "tiers" && !chosen.length && setChosen(tiers.slice(1, 2).map((t) => t.id)))} options={[{ value: "all", label: "Everyone" }, { value: "tiers", label: "Pick tiers" }]} />
+          <AdminSegmented label="Who gets it" value={pick ? "tiers" : "all"} onChange={(v) => setPick(v === "tiers")} options={[{ value: "all", label: "Everyone" }, { value: "tiers", label: "Pick tiers" }]} />
           {pick && (
             <div className="grid gap-2 pt-1">
               {tiers.map((t) => (
@@ -238,7 +303,7 @@ function UploadDrawer({ item, onClose }: { item?: DownloadItem; onClose: () => v
                   {t.name}
                 </label>
               ))}
-              <span className="t-caption text-a-text-2">Other tiers see it locked.</span>
+              <span className="t-caption text-a-text-2">Higher tiers get it too. Lower tiers see it locked.</span>
             </div>
           )}
         </div>

@@ -39,7 +39,7 @@ export function AdminTabs<T extends string>({ tabs, value, onChange, label, clas
           if (layer === "copy") return <span className={cn(ITEM, "text-a-text")}>{body}</span>
           return (
             <button type="button" role="tab" data-tab={t.id} aria-selected={t.id === value} tabIndex={t.id === current ? 0 : -1} onClick={() => onChange(t.id)} {...s.hover}
-              className={cn(ITEM, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus [&>*]:invisible")}>
+              className={cn(ITEM, "text-transparent outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus [&>*]:opacity-0")}>
               {body}
             </button>
           )

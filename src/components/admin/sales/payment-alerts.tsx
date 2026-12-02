@@ -12,7 +12,7 @@ export function useAlertActions(onOpenPayments: () => void) {
     if (action === "Answer the dispute" || action === "View payment") return onOpenPayments()
     if (action === "Send payment link") return toast("Payment link sent", { description: `${first} gets an e-mail to update the card.` })
     if (action === "Retry now") return toast("Retrying the payment", { description: "You'll see the result here." })
-    if (action === "Pause access") return toast(`Access paused for ${a.who}`, { description: "Keeps the account and the journal. Nothing is deleted." })
+    if (action === "Pause access") return toast(`Access paused for ${a.who}`, { description: "Keeps the account and its progress. Nothing is deleted." })
     return toast(`Open ${first}'s profile to remove ${first}`, { description: "In Students, Review › Remove student." })
   }
 }

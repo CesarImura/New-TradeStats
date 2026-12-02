@@ -34,7 +34,7 @@ Estado em 19/11/2026, depois da revisão final. Fonte de decisão: vault (Update
 
 ## Testes (todos em `scripts/`, Playwright, `CHROME_PATH` do Chrome for Testing)
 
-`onboarding-review.mjs` (fluxo inteiro em 9 larguras, 320 a 1920, com `AXE_PATH` para o axe-core instalado fora do repositório), `tours-smoke.mjs`, `forms-rule.mjs <grupo>`, `getting-started-order.mjs`, `selection-card.mjs`, `tour-pill.mjs`, `tabs-motion.mjs`, `theme-matrix.mjs`, `theme-controls.mjs`.
+`onboarding-flow.mjs` (cenários de erro e de acerto, ver `docs/onboarding-flow.md`), `onboarding-review.mjs` (fluxo inteiro em 9 larguras, 320 a 1920, com `AXE_PATH` para o axe-core instalado fora do repositório), `tours-smoke.mjs`, `forms-rule.mjs <grupo>`, `getting-started-order.mjs`, `selection-card.mjs`, `tour-pill.mjs`, `tabs-motion.mjs`, `theme-matrix.mjs`, `theme-controls.mjs`.
 
 ## Decisões abertas
 
@@ -45,3 +45,10 @@ Estado em 19/11/2026, depois da revisão final. Fonte de decisão: vault (Update
 ## Histórico das mudanças de 19/11
 
 Formulários com botão desabilitado até estar pronto; Getting started em ordem; timeline refeita pelo exemplo do Gustavo; Selection card; pill do tour e Progress ring; tabs com thumb deslizante; coachmark laranja; temas e ilustrações dos cards; esta revisão (Back do navegador, 320 px no Getting started, alvos de toque da tela de código, Figma dos frames Help, Resume later e Payouts skipped).
+
+## Content v2 e o onboarding (24/11/2026)
+- O tour "Add your first course" passa pelo modal New course do Content: agora de coluna única (660 px) com stepper horizontal, prévia do card com o título ao vivo, 5 cores e "Use your own picture" (antes: coluna lateral e dropzone de capa). Os `data-tour` (`course-title`, `course-method`, `course-folder-drop`, `course-upload-button`, `course-card`, `course-first-lesson`, `lesson-video`, `lesson-title`) continuam no lugar; `course-cover` é novo e não é usado por nenhum passo.
+- Textos que mudaram: passo "Name your course" (capa própria opcional) e a dica do dropzone de vídeo da aula (o botão Thumbnail escolhe o quadro depois do upload). No Figma: Tour · Course 02, 03, 04a, 04b, 04c ganharam o modal novo (spotlight e coachmark realinhados), 06 ganhou a linha do botão Thumbnail e as notas 02, 03 e 06 foram atualizadas.
+- Sem dependência de imagens de Content: as ilustrações de `public/onboarding` são wireframes dos temas e dos layouts. Design · Look e Layout usam o preview real do aluno.
+- Fora do escopo e preservado: etapas, ordem, regras de Getting started e dos tours. Testes: `tours-smoke` 45, `getting-started-order` 48, `tour-pill` 24, `forms-rule` 57.
+

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { ArrowLeft } from "@/components/icons"
 import { SelectField } from "@/components/kit/select-field"
 import { createCommunity } from "@/components/onboarding/setup-community"
@@ -19,7 +19,7 @@ const LANGUAGES = [
 
 /**
  * Sign up · 05 Name and language (Figma 950:8284). The platform name (the web address is suggested from it and only
- * confirmed at Go live), what students call the coach, the language, and the TraderHub terms. Continue makes the
+ * confirmed at Go live), what students call the coach, the language, and the TradeHub terms. Continue makes the
  * platform as a draft and opens Getting started.
  */
 const noop = () => () => {}
@@ -47,6 +47,12 @@ export default function NamePlatform() {
     setCall(d.call)
     setLanguage(d.language)
   }
+  // Keep the draft while typing, so reloading this screen no longer empties it (Fase 2, 01/12). Only once something was typed,
+  // and not before the saved draft was read back.
+  useEffect(() => {
+    if (saved !== "null" && !seeded) return
+    if (name || call !== undefined) setAccount({ nameDraft: { name, call, language } })
+  }, [name, call, language, saved, seeded])
   const back = () => {
     setAccount({ nameDraft: { name, call, language } })
     go("/signup/about", -1)
@@ -90,7 +96,7 @@ export default function NamePlatform() {
         <label className="flex items-center gap-2.5 t-body-m text-a-text-2">
           <Checkbox checked={terms} onCheckedChange={(v) => setTerms(!!v)} className="rounded-a-xs! border-a-border-strong! bg-a-field! data-checked:border-[var(--admin-color-control-on)]! data-checked:bg-[var(--admin-color-control-on)]! data-checked:text-white" />
           <span>
-            I accept the TraderHub{" "}
+            I accept the TradeHub{" "}
             <a href="#" onClick={(e) => e.preventDefault()} className="rounded-a-xs text-a-text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-a-border-focus">
               Terms of Service
             </a>{" "}

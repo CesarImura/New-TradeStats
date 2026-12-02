@@ -3,19 +3,21 @@
 import { useState } from "react"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Checkbox } from "@/components/ui/checkbox"
-import { AlertTriangle, Check, CircleAlert } from "@/components/icons"
-import { allLessons, type Course } from "@/lib/data/learning"
+import { CircleWarningFilled, CircleCheckFilled, TriangleWarningFilled } from "@/components/icons"
+import { isOfferOnly } from "@/lib/data/access"
+import { allLessons, completeQuestion, type Course } from "@/lib/data/learning"
 import { NOW } from "@/lib/data/schedule"
 import { cn } from "@/lib/utils"
 import { AdminButton, AdminModal, AdminSegmented } from "../ui"
 import { dayLabel, localIso, type Upload } from "./course-parts"
+import { hasPicture } from "./cover-panel"
 
 type Item = { tone: "danger" | "warning" | "success"; title: string; text: string; action?: { label: string; run: () => void } }
-/** Figma Content 11: an icon per item, not a dot: the triangle glyph blocks, the circle glyph warns (the icon set names them the other way round), a check is fine. */
-const ICON = { danger: [CircleAlert, "text-a-danger"], warning: [AlertTriangle, "text-a-warning"], success: [Check, "text-a-success"] } as const
+/** Figma Content 07 (the quiz warning has a Fix action): an icon per item, not a dot, all filled: the red triangle blocks, the amber circle warns, the green check is fine. */
+const ICON = { danger: [TriangleWarningFilled, "text-a-danger"], warning: [CircleWarningFilled, "text-a-warning"], success: [CircleCheckFilled, "text-a-success"] } as const
 
 /** Content · 07 Publish review: what blocks publishing, what to know, when, and who hears about it. */
-export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploads, onOpenLesson, onPublish, onSaveDraft }: { course: Course; uploads: Upload[]; open: boolean; onOpenChange: (o: boolean) => void; onOpenUploads: () => void; onOpenLesson: (id: string, tab?: "quiz") => void; onPublish: (o: { when: "now" | "later"; date: string; at: string; channels: string[] }) => void; onSaveDraft: () => void }) {
+export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploads, onOpenLesson, onEditCover, onPublish, onSaveDraft }: { course: Course; uploads: Upload[]; open: boolean; onOpenChange: (o: boolean) => void; onOpenUploads: () => void; onOpenLesson: (id: string, tab?: "quiz") => void; onEditCover: () => void; onPublish: (o: { when: "now" | "later"; date: string; at: string; channels: string[] }) => void; onSaveDraft: () => void }) {
   const { coach } = useCoach()
   const lessons = allLessons(course)
   const [when, setWhen] = useState<"now" | "later">("now")
@@ -37,7 +39,7 @@ export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploa
   const uploading = uploads.filter((u) => u.phase !== "ready" && u.phase !== "failed")
   const failed = uploads.filter((u) => u.phase === "failed")
   const noVideo = lessons.filter((l) => !l.video && !uploads.some((u) => u.lessonId === l.id))
-  const badQuiz = lessons.filter((l) => l.quiz?.questions.some((q) => !q.q.trim() || q.options.some((o) => !o.trim())))
+  const badQuiz = lessons.filter((l) => l.quiz?.questions.some((q) => !completeQuestion(q)))
   const tiers = course.tiers.length ? coach.tiers.filter((t) => course.tiers.includes(t.id)) : coach.tiers
   const students = tiers.reduce((n, t) => n + t.members, 0)
 
@@ -47,8 +49,9 @@ export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploa
   ]
   const heads: Item[] = [
     ...noVideo.slice(0, 3).map((l) => ({ tone: "warning" as const, title: `${l.title} has no video`, text: "Students won't see this lesson", action: { label: "Open", run: () => onOpenLesson(l.id) } })),
-    ...badQuiz.slice(0, 2).map((l) => ({ tone: "warning" as const, title: `Quiz in ${l.title} has empty questions or answers`, text: "Hidden until you fill them in", action: { label: "Fix", run: () => onOpenLesson(l.id, "quiz") } })),
-    { tone: "success" as const, title: `Access: ${course.tiers.length ? tiers.map((t) => t.name).join(", ") : "every tier"}`, text: `${students} students can see it` },
+    ...badQuiz.slice(0, 2).map((l) => ({ tone: "warning" as const, title: `Quiz in ${l.title} has empty questions or answers`, text: "Students don't see those questions until you fill them in", action: { label: "Fix", run: () => onOpenLesson(l.id, "quiz") } })),
+    ...(hasPicture(course) ? [] : [{ tone: "warning" as const, title: "No cover picture", text: "Students see the generated cover", action: { label: "Add", run: onEditCover } }]),
+    { tone: "success" as const, title: `Access: ${course.tiers.length ? tiers.filter((t) => !isOfferOnly(t)).map((t) => t.name).join(", ") : "every tier"}`, text: `${students} students can see it` },
   ]
   const blocked = blocks.length > 0
   const list = (items: Item[], quiet = false) => (
@@ -70,7 +73,7 @@ export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploa
   )
 
   return (
-    <AdminModal open={open} onOpenChange={onOpenChange} title="Review and publish" subtitle={`${course.title} · ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`} className="sm:max-w-[600px]" bodyClassName="gap-5"
+    <AdminModal open={open} onOpenChange={onOpenChange} title="Review and publish" subtitle={`${course.title} · ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`} size="lg" bodyClassName="gap-5"
       footer={
         <>
           <AdminButton hierarchy="ghost" onClick={() => (onSaveDraft(), onOpenChange(false))}>Save as draft</AdminButton>
@@ -88,7 +91,7 @@ export function PublishReview({ course, uploads, open, onOpenChange, onOpenUploa
         </section>
       )}
       <section className="grid gap-1.5">
-        <h3 className="t-micro text-a-text-3">Heads up</h3>
+        <h3 className="t-micro text-a-text-3">Before you publish</h3>
         {list(heads, true)}
       </section>
       <div className="grid gap-4">

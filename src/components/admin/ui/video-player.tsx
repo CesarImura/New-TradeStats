@@ -22,6 +22,8 @@ export type AdminVideoPlayerProps = {
   /** Where the viewer stopped is kept under this key, and the player opens there ("Resumed at 03:12 · Start over"). Leave out to never resume. */
   resumeKey?: string
   poster?: string
+  /** A drawn picture instead of `poster` (the lesson's thumbnail art, with its words). */
+  art?: React.ReactNode
   background?: string
   /** False shows the frame only, so `children` can draw on it (chapter markers). */
   controls?: boolean
@@ -46,7 +48,7 @@ export type AdminVideoPlayerProps = {
  * (speed, quality, volume, shortcuts), all remembered between videos (see video-player-options.ts); a mini player (I) floats the video over the page. The first play and a long jump show a short "loading".
  * `resumeKey`, `chapters`, `next` and `onProgress` are the hooks for V1. Keys the player uses do not reach the shell's one-key shortcuts.
  */
-export function AdminVideoPlayer({ seconds, startAt = 0, resetKey = "", resumeKey, poster, background, controls = true, chapters, next, live = false, liveLabel, onProgress, className, children }: AdminVideoPlayerProps) {
+export function AdminVideoPlayer({ seconds, startAt = 0, resetKey = "", resumeKey, poster, art, background, controls = true, chapters, next, live = false, liveLabel, onProgress, className, children }: AdminVideoPlayerProps) {
   const total = live ? LIVE_SECONDS : Math.max(1, seconds)
   const frame = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -446,14 +448,15 @@ export function AdminVideoPlayer({ seconds, startAt = 0, resetKey = "", resumeKe
           "absolute inset-0 overflow-hidden rounded-a-10 border border-a-border outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus",
           "[&:fullscreen]:rounded-none [&:fullscreen]:border-0",
           full === "sim" && "fixed! inset-0! z-[80] rounded-none! border-0!",
-          mini && "fixed! inset-auto! right-4! bottom-16! z-[70] h-auto! w-[320px]! max-w-[calc(100vw-2rem)] aspect-video! border-a-border-strong shadow-[0_16px_40px_rgb(0_0_0/0.55)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200",
+          mini && "fixed! inset-auto! right-4! bottom-16! z-[70] h-auto! w-[320px]! max-w-[calc(100vw-2rem)] aspect-video! border-a-border-strong shadow-a-popover motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200",
           hidden && "cursor-none",
         )}
-        style={poster || !background ? undefined : { background }}
+        style={poster || art || !background ? undefined : { background }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {poster && <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />}
-        <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-a-page/40 to-a-page/70" />
+        {poster && !art && <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />}
+        {art}
+        <span aria-hidden className={cn("absolute inset-0 bg-gradient-to-b", art ? "from-transparent to-a-page/50" : "from-a-page/40 to-a-page/70")} />
         {controls && (
           <>
             <button

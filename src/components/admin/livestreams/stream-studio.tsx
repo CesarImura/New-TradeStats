@@ -9,7 +9,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { uid } from "@/lib/data/learning"
 import { STREAM_SERVER, lengthLabel, newStreamKey, patchLivestream, useLivestreams, whenLabel, type ChatMessage, type Livestream } from "@/lib/data/livestreams"
 import { cn } from "@/lib/utils"
-import { AdminButton, AdminVideoPlayer, Metric, Panel, StepIndicator, Tag, adminControl } from "../ui"
+import { CHECK_MESSAGES, checkOutcome, goLiveProblem } from "@/lib/data/livestream-rules"
+import { useRecordingMaker } from "@/lib/data/livestream-recording"
+import { AdminButton, AdminModal, AdminVideoPlayer, Callout, Metric, Panel, StepIndicator, Tag, adminControl } from "../ui"
 import { SaveLessonModal } from "./livestreams-admin"
 
 const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => toast(`${what} copied`), () => toast.error("Couldn't copy. Select it and copy by hand."))
@@ -17,10 +19,11 @@ const who = (s: Livestream, tiers: { id: string; name: string }[]) => (s.tiers.l
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 const GRADIENT = "linear-gradient(150deg, var(--admin-color-bg-raised), var(--admin-color-bg-page))"
 
-/** One livestream, from before to after (Figma 533:7152, 03 Connect OBS, 04 Live, 05 Ended): connect OBS, go live and chat, then keep the recording. */
+/** One livestream, from before to after (Figma 533:7152: 'Livestreams · 03 Studio · Connect OBS', 03b Checking, 03c OBS connected, 03d OBS error, '04 Studio · Live', 04b End this livestream?, '05 Ended · Save as a lesson', 05b Making the recording, 05c Recording ready, 05d Couldn’t make the recording): connect OBS, go live and chat, then keep the recording. */
 export function StreamStudio({ id }: { id: string }) {
   const { coach, base } = useCoach()
   const streams = useLivestreams(coach)
+  useRecordingMaker(coach, streams)
   const s = streams.find((x) => x.id === id)
   if (!s)
     return (
@@ -30,7 +33,7 @@ export function StreamStudio({ id }: { id: string }) {
       </div>
     )
   const patch = (p: Partial<Livestream>) => patchLivestream(coach, s.id, p)
-  return s.state === "scheduled" ? <Before s={s} patch={patch} /> : s.state === "live" ? <Live s={s} patch={patch} /> : <After s={s} />
+  return s.state === "scheduled" ? <Before s={s} streams={streams} patch={patch} /> : s.state === "live" ? <Live s={s} patch={patch} /> : <After s={s} />
 }
 
 function Shell({ s, sub, right, children }: { s: Livestream; sub: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
@@ -40,7 +43,7 @@ function Shell({ s, sub, right, children }: { s: Livestream; sub: React.ReactNod
       <header className="flex flex-wrap items-center gap-x-3 gap-y-3">
         <AdminButton nativeButton={false} render={<Link href={`${base}/livestreams`} />} hierarchy="secondary" size="xl" iconOnly aria-label="Back to Livestreams"><ArrowLeft /></AdminButton>
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <h1 className="truncate t-heading-xl text-a-text">{s.title}</h1>
+          <h1 title={s.title} className="line-clamp-2 t-heading-xl text-a-text [overflow-wrap:anywhere]">{s.title}</h1>
           <p className="truncate t-body-m text-a-text-2">{sub}</p>
         </div>
         {right && <div className="flex flex-wrap items-center gap-3">{right}</div>}
@@ -51,17 +54,37 @@ function Shell({ s, sub, right, children }: { s: Livestream; sub: React.ReactNod
 }
 
 /** Before: connect OBS (three short steps), check it works, then go live. */
-function Before({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) => void }) {
+function Before({ s, streams, patch }: { s: Livestream; streams: Livestream[]; patch: (p: Partial<Livestream>) => void }) {
   const { coach } = useCoach()
   const [show, setShow] = useState(false)
   const [conn, setConn] = useState<"waiting" | "checking" | "ok">("waiting")
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), [])
+  const [problem, setProblem] = useState<string | null>(null)
+  const [tries, setTries] = useState(0)
+  const [staleKey, setStaleKey] = useState(false)
+  // The simulated check (docs/livestreams.md): offline, no video the first time (title with "fail"), or the old key right after "New key".
   const check = () => {
     setConn("checking")
-    timer.current = setTimeout(() => setConn("ok"), 1200)
+    setProblem(null)
+    timer.current = setTimeout(() => {
+      const out = checkOutcome({ online: navigator.onLine, title: s.title, tries, staleKey })
+      setTries(tries + 1)
+      if (out === "ok") {
+        setConn("ok")
+        setStaleKey(false)
+      } else {
+        setConn("waiting")
+        setProblem(CHECK_MESSAGES[out])
+      }
+    }, 1200)
   }
-  const go = () => (patch({ state: "live", startedAt: Date.now(), viewers: 3, peak: 3, chat: [] }), toast.success("You are live. Students can watch now."))
+  const go = () => {
+    const blocked = goLiveProblem(streams, s.id)
+    if (blocked) return toast.error(blocked)
+    patch({ state: "live", startedAt: Date.now(), viewers: 3, peak: 3, chat: [] })
+    toast.success("You are live. Students can watch now.")
+  }
 
   return (
     <Shell
@@ -70,7 +93,7 @@ function Before({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) =
       right={
         <>
           <Tag tone={conn === "ok" ? "success" : "warning"}>{conn === "ok" ? "OBS connected" : conn === "checking" ? "Looking for OBS" : "Waiting for OBS"}</Tag>
-          <AdminButton disabled={conn !== "ok"} onClick={go}><Play /> Go live</AdminButton>
+          <AdminButton disabled={conn !== "ok"} onClick={go}>Go live <Play /></AdminButton>
         </>
       }>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,784fr)_minmax(0,400fr)]">
@@ -107,7 +130,7 @@ function Before({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) =
                 </div>
                 <p className="flex items-center gap-2 t-caption text-a-text-3">
                   <span className="min-w-0 flex-1">Keep it private. Anyone with it can stream as you.</span>
-                  <button type="button" onClick={() => (patch({ key: newStreamKey() }), setConn("waiting"), toast("New key made. Paste it into OBS again."))} className="flex shrink-0 items-center gap-1 rounded-a-xs text-a-text-2 outline-none hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus" title="Make a new key (the old one stops working)"><RefreshCw className="size-3" /> New key</button>
+                  <button type="button" onClick={() => (patch({ key: newStreamKey() }), setConn("waiting"), setProblem(null), setTries(0), setStaleKey(true), toast("New key made. Paste it into OBS again."))} className="flex shrink-0 items-center gap-1 rounded-a-xs text-a-text-2 outline-none hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus" title="Make a new key (the old one stops working)">New key <RefreshCw className="size-3" /></button>
                 </p>
               </div>
             </li>
@@ -117,8 +140,9 @@ function Before({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) =
             </li>
           </ol>
           <hr className="m-0 h-px border-0 bg-a-border-subtle" />
+          {problem && <Callout tone="danger" action={<AdminButton hierarchy="secondary" size="md" onClick={check}>Try again</AdminButton>}>{problem}</Callout>}
           <AdminButton hierarchy="secondary" className="w-fit" disabled={conn === "checking"} onClick={check}>
-            <RefreshCw /> {conn === "checking" ? "Checking…" : "Check the connection"}
+            {conn === "checking" ? "Checking…" : "Check the connection"} <RefreshCw />
           </AdminButton>
         </Panel>
       </div>
@@ -174,8 +198,9 @@ function Live({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) => 
 
   const secs = Math.max(0, Math.floor((now - (s.startedAt ?? now)) / 1000))
   const clock = `${String(Math.floor(secs / 3600)).padStart(2, "0")}:${String(Math.floor(secs / 60) % 60).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`
+  const [confirmEnd, setConfirmEnd] = useState(false)
   const end = () => {
-    patch({ state: "ended", minutes: Math.max(1, Math.round(secs / 60)), recording: "processing", viewers: 0, startedAt: undefined })
+    patch({ state: "ended", minutes: Math.max(1, Math.round(secs / 60)), recording: "processing", recTries: 0, endedAt: Date.now(), viewers: 0, startedAt: undefined })
     toast("Livestream ended. The recording is being made.")
   }
   const send = () => {
@@ -192,7 +217,7 @@ function Live({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) => 
         <>
           <Tag tone="danger">Live</Tag>
           <span className="t-body-m text-a-text tabular-nums">{s.viewers} watching</span>
-          <AdminButton hierarchy="danger" onClick={end}>End livestream</AdminButton>
+          <AdminButton hierarchy="danger" onClick={() => setConfirmEnd(true)}>End livestream</AdminButton>
         </>
       }>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,804fr)_minmax(0,380fr)]">
@@ -233,10 +258,20 @@ function Live({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) => 
           </div>
           <form className="flex items-center gap-2 border-t border-a-border p-3" onSubmit={(e) => (e.preventDefault(), send())}>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write to everyone…" aria-label="Message" className={cn(adminControl, "h-11 min-w-0 flex-1")} />
-            <AdminButton type="submit" hierarchy="secondary" size="md" disabled={!text.trim()}><Send /> Send</AdminButton>
+            <AdminButton type="submit" hierarchy="secondary" size="md" disabled={!text.trim()}>Send <Send /></AdminButton>
           </form>
         </aside>
       </div>
+      <AdminModal open={confirmEnd} onOpenChange={setConfirmEnd} title="End this livestream?" subtitle={`${s.viewers} watching now. The stream stops for everyone and the recording is made.`} className="sm:max-w-[440px]"
+        footer={
+          <div className="flex w-full items-center gap-2">
+            <AdminButton hierarchy="ghost" onClick={() => setConfirmEnd(false)}>Keep streaming</AdminButton>
+            <span aria-hidden className="h-px min-w-px flex-1" />
+            <AdminButton hierarchy="danger" onClick={() => (setConfirmEnd(false), end())}>End livestream</AdminButton>
+          </div>
+        }>
+        <p className="t-body-m text-a-text-2">You can&apos;t restart it once it ends. To go on, make a new livestream.</p>
+      </AdminModal>
     </Shell>
   )
 }
@@ -245,12 +280,7 @@ function Live({ s, patch }: { s: Livestream; patch: (p: Partial<Livestream>) => 
 function After({ s }: { s: Livestream }) {
   const { coach } = useCoach()
   const [saving, setSaving] = useState<Livestream | null>(null)
-  // The recording is made after the stream ends: a few seconds here.
-  useEffect(() => {
-    if (s.recording !== "processing") return
-    const t = setTimeout(() => patchLivestream(coach, s.id, { recording: "ready" }), 3500)
-    return () => clearTimeout(t)
-  }, [s.recording, s.id, coach])
+  // The recording is made by useRecordingMaker (a few seconds after it ends, wherever the coach is).
 
   return (
     <Shell s={s} sub={`${whenLabel(s.startsAt).replace(",", " ·")} · ${lengthLabel(s.minutes ?? 0)}`} right={<Tag>Ended</Tag>}>
@@ -259,13 +289,17 @@ function After({ s }: { s: Livestream }) {
           <Panel className="gap-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="t-heading-s text-a-text">Recording</h2>
-              <AdminButton hierarchy="secondary" size="md" disabled={s.recording === "processing" || !!s.lesson} onClick={() => setSaving(s)}>{s.lesson ? `Lesson in ${s.lesson}` : "Save as a lesson"}</AdminButton>
+              <AdminButton hierarchy="secondary" size="md" disabled={s.recording !== "ready" || !!s.lesson} onClick={() => setSaving(s)}>{s.lesson ? `Lesson in ${s.lesson}` : "Save as a lesson"}</AdminButton>
             </div>
             {s.recording === "processing" ? (
               <div className="grid place-items-center gap-1 rounded-a-md border border-dashed border-a-border-strong px-6 py-12 text-center" role="status">
                 <p className="t-heading-s text-a-text">Your recording will appear here</p>
                 <p className="t-caption text-a-text-2">Making the recording. This takes a minute or two.</p>
               </div>
+            ) : s.recording === "failed" ? (
+              <Callout tone="danger" action={<AdminButton hierarchy="secondary" size="md" onClick={() => patchLivestream(coach, s.id, { recording: "processing", recTries: (s.recTries ?? 0) + 1, endedAt: Date.now() })}>Try again</AdminButton>}>
+                Couldn&apos;t make the recording. Try again.
+              </Callout>
             ) : (
               <>
                 <AdminVideoPlayer seconds={Math.max(60, (s.minutes ?? 0) * 60)} resetKey={s.id} resumeKey={`livestream:${s.id}`} background={GRADIENT} className="aspect-video" />

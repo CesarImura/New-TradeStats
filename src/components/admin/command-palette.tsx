@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { ArrowRight, Pencil, Play, Plus, Search } from "@/components/icons"
 import { AdminAvatar } from "@/components/admin/ui"
-import { COURSES, FEEDBACK_REQUESTS } from "@/lib/data/sample"
+import { COURSES } from "@/lib/data/sample"
 import { STUDENTS, tierFor } from "@/lib/data/people"
+import { ALERT_TAG, NO_ALERTS, PAYMENT_ALERTS, alertFor } from "@/lib/data/payment-alerts"
 import { cn } from "@/lib/utils"
 import { useCoach } from "@/components/coach/coach-provider"
 import { money, NO_OFFERS, OFFERS, type Offer } from "@/lib/data/offers"
@@ -14,7 +15,7 @@ import type { Coach } from "@/lib/data/coaches"
 import { useCommunityData } from "./kit"
 import { useNewPlatform } from "./use-new-platform"
 
-type GroupId = "actions" | "offers" | "students" | "journal" | "content" | "go"
+type GroupId = "actions" | "offers" | "students" | "payments" | "content" | "settings" | "go"
 type Item = {
   id: string
   group: GroupId
@@ -31,19 +32,22 @@ const GROUPS: { id: GroupId; label: string; max: number }[] = [
   { id: "actions", label: "Actions", max: 3 },
   { id: "offers", label: "Offers", max: 3 },
   { id: "students", label: "Students", max: 4 },
-  { id: "journal", label: "Journal & feedback", max: 3 },
+  { id: "payments", label: "Payments", max: 3 },
   { id: "content", label: "Content", max: 4 },
+  { id: "settings", label: "Settings", max: 3 },
   { id: "go", label: "Go to", max: 6 },
 ]
 
 
 /** Where "g" then a letter goes, and what "c" does. Shown on the matching rows. */
-const GO_KEYS: Record<string, string> = { overview: "g o", journal: "g j", content: "g c", downloads: "g d", livestreams: "g l", sales: "g s", partners: "g p", ranking: "g r" }
+const GO_KEYS: Record<string, string> = { overview: "g o", content: "g c", downloads: "g d", livestreams: "g l", sales: "g s", partners: "g p", ranking: "g r" }
+
+/** The pages of Settings, with the ?tab= each opens (the same list as the Settings menu). */
+const SETTINGS_PAGES: [string, string][] = [["general", "General"], ["domain", "Web address"], ["email", "E-mails"], ["notifications", "Notifications"], ["legal", "Legal pages"], ["onboarding", "Onboarding questions"], ["firstweek", "Home in the first week"], ["tax", "Invoices and VAT"], ["team", "Team and roles"], ["plan", "Plan and invoices"]]
 
 const NAV: { id: string; label: string; path: string }[] = [
   { id: "overview", label: "Overview", path: "" },
   { id: "students", label: "Students", path: "/students" },
-  { id: "journal", label: "Journal & feedback", path: "/journal" },
   { id: "content", label: "Content", path: "/content" },
   { id: "downloads", label: "Downloads", path: "/downloads" },
   { id: "calendar", label: "Calendar", path: "/calendar" },
@@ -58,26 +62,31 @@ const NAV: { id: string; label: string; path: string }[] = [
 ]
 
 function buildItems(base: string, fresh: boolean, offers: Offer[], coach: Coach): Item[] {
-  // The first six of the Students list (same e-mail and tier as there); picking one opens that student's profile.
-  const students: Item[] = (fresh ? [] : STUDENTS.slice(0, 6)).map((s) => ({ id: `student-${s.id}`, group: "students", title: s.name, detail: `${s.email} · ${tierFor(coach, s.tier).name}`, initials: s.initials, href: `${base}/students?open=${s.id}` }))
-  const journal: Item[] = (fresh ? [] : FEEDBACK_REQUESTS).map((f) => ({ id: `journal-${f.id}`, group: "journal", title: `Request from ${f.student}`, detail: `“${f.note}” · ${f.waiting} ago`, icon: "edit", href: `${base}/journal` }))
+  // Every student of the Students list (same e-mail and tier as there; the ones with a payment alert say so); picking one opens that student's profile.
+  const students: Item[] = (fresh ? [] : STUDENTS).map((s) => {
+    const alert = alertFor(s.name)
+    return { id: `student-${s.id}`, group: "students", title: s.name, detail: `${s.email} · ${tierFor(coach, s.tier).name}${alert ? ` · ${ALERT_TAG[alert.kind].label}` : ""}`, initials: s.initials, href: `${base}/students?open=${s.id}` }
+  })
+  // The payments that need the coach (the same list as Sales · Payment alerts); picking one opens that list.
+  const payments: Item[] = (fresh ? NO_ALERTS : PAYMENT_ALERTS).map((a) => ({ id: `payment-${a.id}`, group: "payments", title: `Payment · ${a.who}`, detail: `${ALERT_TAG[a.kind].label} · ${a.what} · ${a.detail.split(" · ")[0]}`, icon: "arrow", href: `${base}/sales?tab=overview&alerts=1` }))
+  const settings: Item[] = SETTINGS_PAGES.map(([tab, label]) => ({ id: `settings-${tab}`, group: "settings", title: `Settings · ${label}`, icon: "arrow", href: `${base}/settings?tab=${tab}` }))
   const content: Item[] = (fresh ? [] : COURSES).flatMap((c) =>
     c.modules.flatMap((m) => m.lessons.map((l) => ({ id: `lesson-${l.id}`, group: "content" as const, title: `Lesson · ${l.title}`, detail: `${c.title} · ${m.title.split(" · ")[0]}`, icon: "play" as const, href: `${base}/content` })))
   )
   const go: Item[] = [
-    { id: "go-new-coupon", group: "go", title: "New coupon", icon: "plus", keys: "c", href: `${base}/sales` },
+    { id: "go-new-coupon", group: "go", title: "New coupon", icon: "plus", keys: "c", href: `${base}/sales?tab=coupons&new=1` },
     { id: "go-go-live", group: "go", title: "Go live", icon: "plus", href: `${base}/livestreams` },
     { id: "go-sales-transactions", group: "go", title: "Sales & payments → Transactions", icon: "arrow", keys: GO_KEYS.sales, href: `${base}/sales` },
     ...NAV.filter((n) => n.id !== "sales").map<Item>((n) => ({ id: `go-${n.id}`, group: "go", title: n.label, icon: "arrow", keys: GO_KEYS[n.id], href: `${base}${n.path}` })),
   ]
-  // Offers (Figma Overview 03c): the actions answer "offer", and each offer is a row that opens its tab.
+  // Offers (Figma Overview 03b, 03c, 03d, 03e, 03f): the actions answer "offer", and each offer is a row that opens its tab.
   const actions: Item[] = [
     ...(offers.length > 0 ? [{ id: "act-send-offer", group: "actions" as const, title: "Send offer link", detail: "Make a checkout link for one client", icon: "plus" as const, href: `${base}/sales?tab=offers&send=1` }] : []),
     { id: "act-new-offer", group: "actions", title: "New offer", detail: "A package you sell on a call", icon: "plus", href: `${base}/sales?tab=offers&new=1` },
     { id: "act-go-offers", group: "actions", title: "Go to Sales & payments → Offers", icon: "arrow", href: `${base}/sales?tab=offers` },
   ]
   const offerRows: Item[] = offers.map((o) => ({ id: `offer-${o.id}`, group: "offers", title: o.name, detail: `${money(o.price)} · ${o.plans.length} payment ${o.plans.length === 1 ? "plan" : "plans"} · ${o.sold} sold`, icon: "arrow", href: `${base}/sales?tab=offers` }))
-  return [...actions, ...offerRows, ...students, ...journal, ...content, ...go]
+  return [...actions, ...offerRows, ...students, ...payments, ...content, ...settings, ...go]
 }
 
 /** Lower case, no accents, so "sorensen" finds "Sørensen". */
@@ -100,7 +109,7 @@ function search(items: Item[], query: string): Item[] {
 const isEditable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))
 
 /**
- * ⌘K search (Figma 524:13831). Opened from the topbar field, the search button on small screens, or ⌘K / Ctrl K.
+ * ⌘K search (Figma 524:13831; Overview 03b, 03c, 03d, 03e, 03f). Opened from the topbar field, the search button on small screens, or ⌘K / Ctrl K.
  * Closed, it also listens for the shortcuts it lists: G then a letter to go somewhere, C for a new coupon.
  * Opening is instant on purpose: people open it hundreds of times a day.
  */
@@ -168,7 +177,7 @@ export function CommandPalette({ open, onOpenChange, base }: { open: boolean; on
         <DialogPrimitive.Popup
           initialFocus={inputRef}
           data-slot="command-palette"
-          className="fixed top-4 left-1/2 z-50 flex max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-[14px] border border-a-border-strong bg-a-raised text-a-text shadow-[0_30px_60px_rgb(0_0_0/0.6)] outline-none sm:top-[140px] sm:max-h-[calc(100svh-156px)] sm:w-[640px]"
+          className="fixed top-4 left-1/2 z-50 flex max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-[14px] border border-a-border-strong bg-a-raised text-a-text shadow-a-modal outline-none sm:top-[140px] sm:max-h-[calc(100svh-156px)] sm:w-[640px]"
         >
           <DialogPrimitive.Title className="sr-only">Search</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">Search students, lessons, payments and settings. Use the arrow keys to move and Enter to open.</DialogPrimitive.Description>
@@ -219,7 +228,7 @@ export function CommandPalette({ open, onOpenChange, base }: { open: boolean; on
             {results.length === 0 ? (
               <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
                 <span className="t-body-m text-a-text">No results for “{query.trim()}”</span>
-                <span className="t-caption text-a-text-2">Try a student name, a lesson or a page.</span>
+                <span className="t-caption text-a-text-2">Try a student name, a payment, a lesson or a page.</span>
               </div>
             ) : (
               GROUPS.map((g) => {

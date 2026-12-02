@@ -1,19 +1,19 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { MoreHorizontal, Plus } from "@/components/icons"
 import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { isFreeTier, useTiers } from "@/lib/data/access"
-import { COUPONS, couponEnded, couponLabel, type Coupon } from "@/lib/data/people"
+import { amount as priceOf, isFreeTier, isOfferOnly, useTiers } from "@/lib/data/access"
+import { COUPONS, COUPON_FLOOR, couponEnded, couponLabel, type Coupon } from "@/lib/data/people"
 import { cn } from "@/lib/utils"
-import { NOW } from "@/lib/data/schedule"
+import { TODAY_ISO } from "@/lib/clock"
 import { useCommunityData } from "../kit"
 import { AdminButton, AdminField, AdminModal, AdminSegmented, AdminTable, AdminTableHead, AdminTd, AdminTh, AdminTr, EmptyState, Tag, adminControl } from "../ui"
 
-const TODAY = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, "0")}-${String(NOW.getDate()).padStart(2, "0")}`
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number)
@@ -24,7 +24,7 @@ const long = (iso: string) => `${short(iso)} ${day(iso).y}`
 
 const discountText = couponLabel
 const isEnded = couponEnded
-const endsText = (c: Coupon) => (c.ends ? (c.ends < TODAY ? `Ended ${long(c.ends)}` : `Ends ${short(c.ends)}`) : isEnded(c) ? "Limit reached" : "No end")
+const endsText = (c: Coupon) => (c.ends ? (c.ends < TODAY_ISO ? `Ended ${long(c.ends)}` : `Ends ${short(c.ends)}`) : isEnded(c) ? "Limit reached" : "No end")
 
 /** In the page header it steps back to secondary while the list is empty, because the empty state carries the primary one (Figma 07b). */
 export function NewCouponButton({ onClick, inEmpty }: { onClick: () => void; inEmpty?: boolean }) {
@@ -32,7 +32,7 @@ export function NewCouponButton({ onClick, inEmpty }: { onClick: () => void; inE
   const [saved] = useCommunityData<Coupon[]>(coach.slug, "coupons", COUPONS, NO_COUPONS)
   return (
     <AdminButton onClick={onClick} hierarchy={!inEmpty && Array.isArray(saved) && saved.length === 0 ? "secondary" : "primary"}>
-      <Plus /> New coupon
+      New coupon <Plus />
     </AdminButton>
   )
 }
@@ -46,7 +46,8 @@ export function Coupons({ newSignal }: { newSignal: number }) {
   const [saved, setList] = useCommunityData<Coupon[]>(coach.slug, "coupons", COUPONS, NO_COUPONS)
   // Saved before the redesign the list has no kind: start from the samples then.
   const list = Array.isArray(saved) && saved.every((c) => "kind" in c) ? saved : COUPONS
-  const [open, setOpen] = useState(false)
+  // ⌘K "New coupon" (and the C shortcut) arrive as ?new=1: the form opens once with the tab.
+  const [open, setOpen] = useState(useSearchParams().get("new") === "1")
   const seen = useRef(newSignal)
   useEffect(() => {
     if (newSignal === seen.current) return
@@ -134,12 +135,19 @@ function CouponModal({ open, onClose, taken, onCreate }: { open: boolean; onClos
 
   const amount = Number(f.amount)
   const limit = f.limit.trim() === "" ? undefined : Math.floor(Number(f.limit))
+  // The floor is checked against the cheapest price the code would apply to (offer-only tiers are priced in each offer).
+  const cheapest = tiers
+    .filter((t) => !isOfferOnly(t) && (!f.pick || f.picked.includes(t.id)))
+    .flatMap((t) => [t.price, t.yearly ?? ""].map((p) => ({ name: t.name, price: priceOf(p) })))
+    .filter((p) => p.price > 0)
+    .sort((a, b) => a.price - b.price)[0]
+  const left = cheapest ? Math.round((f.kind === "percent" ? cheapest.price * (1 - amount / 100) : cheapest.price - amount) * 100) / 100 : Infinity
   const errors = {
     code: !f.code ? "Give it a code" : taken.includes(f.code) ? "That code already exists" : "",
-    amount: !(amount > 0) ? "Enter a discount" : f.kind === "percent" && amount > 100 ? "100% is the most" : "",
+    amount: !(amount > 0) ? "Enter a discount" : f.kind === "percent" && amount > 100 ? "100% is the most" : left < COUPON_FLOOR ? `Below the €${COUPON_FLOOR} minimum for ${cheapest.name}` : "",
     limit: limit !== undefined && !(limit > 0) ? "Use a number above 0" : "",
     tiers: f.pick && f.picked.length === 0 ? "Pick at least one tier" : "",
-    ends: f.ends && f.ends < TODAY ? "Pick a date that isn't past" : "",
+    ends: f.ends && f.ends < TODAY_ISO ? "Pick a date that isn't past" : "",
   }
   // Rule (19/11): Create stays disabled until the form is valid; an empty field never shows an error.
   const bad = Object.values(errors).some(Boolean)
@@ -169,9 +177,9 @@ function CouponModal({ open, onClose, taken, onCreate }: { open: boolean; onClos
           <AdminField label="Code" error={f.code ? errors.code || undefined : undefined}>
             <input value={f.code} maxLength={24} onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") })} placeholder="AUTUMN20" aria-invalid={!!f.code && !!errors.code} className={cn(adminControl, "h-11")} />
           </AdminField>
-          <AdminField label="Discount" error={f.amount ? errors.amount || undefined : undefined}>
-            <span className="flex h-11 items-center rounded-a-md border border-a-border-subtle bg-a-field pr-2 transition-colors duration-300 focus-within:border-a-border-focus hover:border-a-border-strong">
-              <input value={f.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" aria-label="Discount" className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none" />
+          <AdminField label="Discount" hint={`Minimum price €${COUPON_FLOOR}`} error={f.amount ? errors.amount || undefined : undefined}>
+            <span className="flex h-11 items-center rounded-a-md border border-a-border-subtle bg-a-field pr-2 transition-colors duration-300 focus-within:border-a-border-focus hover:border-a-border-strong has-[input[aria-invalid=true]]:border-a-border-danger!">
+              <input value={f.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" aria-label="Discount" aria-invalid={!!f.amount && !!errors.amount} className="min-w-0 flex-1 bg-transparent px-3 t-body-l text-a-text tabular-nums outline-none" />
               <button type="button" aria-label={`Discount in ${f.kind === "percent" ? "percent" : "euros"}. Switch`} onClick={() => set({ kind: f.kind === "percent" ? "amount" : "percent" })} className="grid h-7 min-w-7 place-items-center rounded-a-sm px-1.5 t-caption text-a-text-3 outline-none hover:bg-a-hover hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus">
                 {f.kind === "percent" ? "%" : "€"}
               </button>
@@ -204,10 +212,13 @@ function CouponModal({ open, onClose, taken, onCreate }: { open: boolean; onClos
             {(p) => <input {...p} value={f.limit} onChange={(e) => set({ limit: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="No limit" className={cn(adminControl, "h-11 tabular-nums")} />}
           </AdminField>
           <AdminField label="Ends" optional error={errors.ends || undefined}>
-            {(p) => <input {...p} type="date" min={TODAY} value={f.ends} onChange={(e) => set({ ends: e.target.value })} className={cn(adminControl, "h-11")} />}
+            {(p) => <input {...p} type="date" min={TODAY_ISO} value={f.ends} onChange={(e) => set({ ends: e.target.value })} className={cn(adminControl, "h-11")} />}
           </AdminField>
         </div>
+        <p className="t-caption text-a-text-3">One use per person.</p>
       </div>
     </AdminModal>
   )
 }
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Sales · 12 New coupon, 12b Below the minimum price

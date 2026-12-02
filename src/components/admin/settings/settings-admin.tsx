@@ -54,7 +54,7 @@ export function SettingsAdmin() {
         actions={
           tab === "team" ? (
             <AdminButton onClick={() => document.dispatchEvent(new CustomEvent("settings:invite"))}>
-              <Plus /> Invite to the team
+              Invite to the team <Plus />
             </AdminButton>
           ) : undefined
         }

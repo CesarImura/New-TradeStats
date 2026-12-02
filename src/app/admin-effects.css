@@ -1,0 +1,15 @@
+/* Admin shadow tokens. Figma holds shadows as effect styles, not variables, so they live here and not in admin-tokens.css
+   (which is generated from the variable collection). Same names as the Figma effect styles "Admin / Shadow / ...".
+   Each token is the exact value that was written inline before; nothing about the look changes. */
+:root {
+  --admin-shadow-modal: 0 30px 60px rgb(0 0 0 / 0.6);
+  --admin-shadow-popover: 0 16px 40px rgb(0 0 0 / 0.55);
+  --admin-shadow-chip: 0 0 0 1px rgb(255 255 255 / 0.14), 0 6px 16px -6px rgb(0 0 0 / 0.7);
+  --admin-shadow-panel: 0 8px 24px -4px rgb(0 0 0 / 0.6);
+}
+@theme inline {
+  --shadow-a-modal: var(--admin-shadow-modal);
+  --shadow-a-popover: var(--admin-shadow-popover);
+  --shadow-a-chip: var(--admin-shadow-chip);
+  --shadow-a-panel: var(--admin-shadow-panel);
+}

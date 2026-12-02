@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { ExternalLink, History, PlayCircle, Trash2 } from "@/components/icons"
 import { toast } from "@/lib/toast"
+import { demoNow } from "@/lib/clock"
+import { bookingPublishable, publishBooking, setBookingDraft, useBookingEditing } from "@/lib/data/booking"
 import { AdminButton, AdminDrawer, AdminMenuItem, AdminMenuSeparator, AdminModal } from "@/components/admin/ui"
 import { EditorTopBar, type PublishStatus } from "./top-bar"
 import {
@@ -17,6 +19,9 @@ import {
   type Overrides,
 } from "@/lib/prototype-store"
 
+/** The one "Undo" notice of a discard or a restore. */
+const UNDO_NOTICE = "design-undo"
+
 /**
  * Draft editing shared by the design editor and the page builder: the
  * working copy, undo and redo (one step per change; rapid changes to the same
@@ -26,12 +31,16 @@ import {
  * back a state that existed. A new change (a reset and a discard included)
  * clears redo, and is itself undoable. Publishing clears both: what came
  * before is now in Earlier versions, not a step away. Both are per community.
+ * Restoring an earlier version is one more change: the draft it replaces stays one undo away. The Join booking link is pending
+ * with the draft: it goes live with Publish, and Discard drops it (the toast's Undo brings it back).
  */
 export function useDraftEditor(slug: string) {
   const pub = usePublished(slug)
   const draft = useDraft(slug)
   const working = draft ?? pub
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(pub)
+  const designDirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(pub)
+  const booking = useBookingEditing(slug)
+  const dirty = designDirty || booking.dirty
 
   const [steps, setSteps] = useState<{ slug: string; undo: Overrides[]; redo: Overrides[] }>({ slug, undo: [], redo: [] })
   // Another community starts with no steps (adjusting state while rendering, as React recommends).
@@ -43,8 +52,10 @@ export function useDraftEditor(slug: string) {
   const wrote = useRef<string | null>(null)
   const write = useCallback(
     (next: Overrides | null) => {
+      // False: the browser refused it (the store has already told the coach); the draft and the undo steps stay as they were.
+      if (!setDraft(slug, next)) return false
       wrote.current = JSON.stringify(next)
-      setDraft(slug, next)
+      return true
     },
     [slug],
   )
@@ -59,19 +70,19 @@ export function useDraftEditor(slug: string) {
     (next: Overrides, key: string) => {
       const now = Date.now()
       const step = last.current.key !== key || now - last.current.at > 800
+      if (!write(next)) return false
       setSteps((s) => ({ ...s, undo: step ? [...s.undo.slice(-49), working] : s.undo, redo: [] }))
       last.current = { key, at: now }
-      write(next)
+      return true
     },
     [write, working],
   )
-  const change = (patch: Partial<Overrides>, key: string) => commit(mergeOverrides(working, patch), key)
+  const change = (patch: Partial<Overrides>, key: string): void => void commit(mergeOverrides(working, patch), key)
 
   // The discard toast's Undo runs the latest undo (the one that holds the discarded draft).
   const doUndoRef = useRef(() => {})
   const doUndo = useCallback(() => {
-    if (!undo.length) return
-    write(undo[undo.length - 1])
+    if (!undo.length || !write(undo[undo.length - 1])) return
     last.current = { key: "", at: 0 }
     setSteps((s) => ({ ...s, undo: s.undo.slice(0, -1), redo: [...s.redo, working] }))
   }, [write, undo, working])
@@ -80,8 +91,7 @@ export function useDraftEditor(slug: string) {
   })
 
   const doRedo = useCallback(() => {
-    if (!redo.length) return
-    write(redo[redo.length - 1])
+    if (!redo.length || !write(redo[redo.length - 1])) return
     last.current = { key: "", at: 0 }
     setSteps((s) => ({ ...s, undo: [...s.undo, working], redo: s.redo.slice(0, -1) }))
   }, [write, redo, working])
@@ -116,16 +126,63 @@ export function useDraftEditor(slug: string) {
     redo: doRedo,
     canRedo: redo.length > 0,
     discard: () => {
-      setSteps((s) => ({ ...s, undo: [...s.undo, working], redo: [] }))
+      const pending = booking.dirty ? booking.value : null
+      if (designDirty) {
+        setSteps((s) => ({ ...s, undo: [...s.undo, working], redo: [] }))
+        last.current = { key: "", at: 0 }
+        write(null)
+      }
+      setBookingDraft(slug, null)
+      toast("Changes discarded. Your platform is back to the live version.", {
+        id: UNDO_NOTICE,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            if (designDirty) doUndoRef.current()
+            if (pending !== null) setBookingDraft(slug, pending)
+          },
+        },
+      })
+    },
+    /**
+     * Opens an earlier version as the draft. The draft it replaces is kept one undo away (⌘Z or the toast), so a restore never loses work.
+     * Returns false when nothing changed: the version is what the draft already is, or the browser refused it (the draft is then untouched).
+     */
+    restore: (snapshot: Overrides) => {
+      if (JSON.stringify(snapshot) === JSON.stringify(working)) {
+        toast("That version is already what you have", { description: "Nothing was changed." })
+        return false
+      }
+      if (!setDraft(slug, snapshot)) {
+        toast.error("Couldn't restore that version", { description: "Your current draft is untouched." })
+        return false
+      }
+      wrote.current = JSON.stringify(snapshot)
       last.current = { key: "", at: 0 }
-      write(null)
-      toast("Changes discarded. Your platform is back to the live version.", { action: { label: "Undo", onClick: () => doUndoRef.current() } })
+      setSteps((s) => ({ ...s, undo: [...s.undo.slice(-49), working], redo: [] }))
+      toast("Version restored as a draft", {
+        id: UNDO_NOTICE,
+        description: designDirty ? "Your earlier draft is kept: Undo brings it back. Publish to make the restored version live." : "Publish to make it live.",
+        action: { label: "Undo", onClick: () => doUndoRef.current() },
+      })
+      return true
     },
     /** `note`: what the success toast adds (one toast, never two). */
     publish: (note?: { description: string; action?: { label: string; onClick: () => void } }) => {
+      // A link that isn't an address stops the publish before anything goes live; the field says why.
+      if (booking.dirty && !bookingPublishable(booking.value)) {
+        toast.error("Nothing was published", { description: "The booking link in Join needs to start with https://, or be cleared." })
+        return false
+      }
       // A failed publish keeps the draft; the store has already said why.
-      if (!publish(slug, `Published ${new Date().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`)) return false
+      if (designDirty && !publish(slug, `Published ${demoNow().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`)) return false
+      if (publishBooking(slug) === "failed") {
+        toast.error("Published, but the booking link wasn't saved", { description: "It is still pending: press Publish again." })
+        return false
+      }
       setSteps((s) => ({ ...s, undo: [], redo: [] }))
+      // An "Undo" offered before publishing has nothing left to bring back.
+      toast.dismiss(UNDO_NOTICE)
       toast.success("Published. Students see the changes now.", note)
       return true
     },
@@ -189,13 +246,13 @@ export function EditorBar({
         }
         preview={
           <AdminButton hierarchy="secondary" nativeButton={false} render={<a href={previewHref} target="_blank" rel="noreferrer" />} title={editor.dirty ? "Preview your draft in a new tab" : "Preview in a new tab"}>
-            <ExternalLink /> <span className="max-sm:sr-only">Preview</span>
+            <span className="max-sm:sr-only">Preview</span> <ExternalLink />
           </AdminButton>
         }
         onPublish={onPublish ?? (() => editor.publish())}
         publishDisabled={!editor.dirty}
       />
-      <VersionsSheet slug={slug} open={menu === "versions"} onOpenChange={(o) => setMenu(o ? "versions" : null)} />
+      <VersionsSheet slug={slug} onRestore={editor.restore} open={menu === "versions"} onOpenChange={(o) => setMenu(o ? "versions" : null)} />
       <GuideDialog title={guide.title} text={guide.text} open={menu === "guide"} onOpenChange={(o) => setMenu(o ? "guide" : null)} />
     </>
   )
@@ -220,12 +277,12 @@ export function GuideDialog({ title, text, open, onOpenChange }: { title: string
 }
 
 /** Earlier published versions; restoring one opens it as a draft. */
-export function VersionsSheet({ slug, open, onOpenChange }: { slug: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function VersionsSheet({ slug, open, onOpenChange, onRestore }: { slug: string; open: boolean; onOpenChange: (open: boolean) => void; onRestore: (snapshot: Overrides) => boolean }) {
   const history = useHistory(slug)
   return (
     <AdminDrawer overlay="plain" width={420} open={open} onOpenChange={onOpenChange} title="Earlier versions">
       <div className="grid gap-2">
-        <p className="t-body-m text-a-text-2">Restoring a version opens it as a draft. Publish to make it live again.</p>
+        <p className="t-body-m text-a-text-2">Restoring a version opens it as a draft. Your current draft is kept: Undo brings it back. Publish to make it live again.</p>
         {history.length === 0 && <p className="t-body-m text-a-text-2">Nothing yet. Each time you publish, or switch to another look, the version before it is kept here.</p>}
         {history.map((v, i) => (
           <div key={v.at + i} className="flex items-center justify-between gap-3 rounded-a-lg border border-a-border p-3">
@@ -241,10 +298,7 @@ export function VersionsSheet({ slug, open, onOpenChange }: { slug: string; open
             <AdminButton
               hierarchy="secondary"
               size="md"
-              onClick={() => {
-                setDraft(slug, v.snapshot)
-                toast("Version restored as a draft. Publish to make it live.")
-              }}
+              onClick={() => onRestore(v.snapshot)}
             >
               Restore
             </AdminButton>

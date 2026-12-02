@@ -89,7 +89,7 @@ export function StudentOnboarding() {
           ))}
           {custom.length < MAX_CUSTOM_QUESTIONS && (
             <AdminButton hierarchy="ghost" size="md" className="justify-self-start" onClick={() => set({ custom: [...custom, { id: `q${Date.now()}`, text: "", kind: "short", options: [] }] })}>
-              <Plus /> Add your own question
+              Add your own question <Plus />
             </AdminButton>
           )}
         </div>
@@ -136,7 +136,7 @@ export function FirstWeek() {
                 window.open(`/site/${coach.slug}/start`, "_blank")
               }}
             >
-              <Eye /> Try it as a new student
+              Try it as a new student <Eye />
             </AdminButton>
           }
         />

@@ -257,7 +257,7 @@ function BrandGradients() {
 /** Admin / Logo: the shared brand mark and wordmark (components/brand/logo.tsx). Collapsed, the wordmark fades out and the card clips it. */
 function AdminLogo() {
   return (
-    <Link href="/" aria-label="Traderhub" className="flex items-center px-2">
+    <Link href="/" aria-label="TradeHub" className="flex items-center px-2">
       <Logo wordClassName="whitespace-nowrap transition-opacity duration-150 ease-out [html[data-admin-sb=collapsed]_.admin-side_&]:opacity-0" />
     </Link>
   )
@@ -356,7 +356,7 @@ function HelpButton() {
   return (
     <Sheet>
       <SheetTrigger render={<Button hierarchy="secondary" />}>
-        <LifeBuoy /> Help
+        Help <LifeBuoy />
       </SheetTrigger>
       <SheetContent className="w-full data-[side=right]:w-full sm:max-w-md">
         <SheetHeader>

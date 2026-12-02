@@ -1,10 +1,11 @@
 "use client"
 
+import { useState } from "react"
 import { Check, MoreHorizontal } from "@/components/icons"
 import { toast } from "@/lib/toast"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCommunityData } from "../kit"
-import { AdminButton, AdminTable, AdminTableFooter, AdminTableHead, AdminTd, AdminTh, AdminTr, EmptyState, Panel } from "../ui"
+import { AdminButton, AdminModal, AdminTable, AdminTableFooter, AdminTableHead, AdminTd, AdminTh, AdminTr, EmptyState, Panel } from "../ui"
 import { Report, REPORTS, NO_REPORTS, MOD_RULES, SwitchCard } from "./community-parts"
 
 /* ---------- 06 Moderation ---------- */
@@ -12,6 +13,7 @@ import { Report, REPORTS, NO_REPORTS, MOD_RULES, SwitchCard } from "./community-
 export function ModerationTab({ slug }: { slug: string }) {
   const [list, setList] = useCommunityData<Report[]>(slug, "reports", REPORTS, NO_REPORTS)
   const [rules, setRules] = useCommunityData<Record<string, boolean>>(slug, "mod-rules", Object.fromEntries(MOD_RULES.map(([id, , , on]) => [id, on])))
+  const [removing, setRemoving] = useState<Report | null>(null)
   return (
     <>
       {list.length === 0 ? (
@@ -39,9 +41,9 @@ export function ModerationTab({ slug }: { slug: string }) {
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`Actions for ${r.title}`} />}><MoreHorizontal /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => (setList((l) => l.filter((x) => x.id !== r.id)), toast("Reports dismissed"))}>Keep post</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => (setList((l) => l.filter((x) => x.id !== r.id)), toast("Reports dismissed", { action: { label: "Undo", onClick: () => setList(list) } }))}>Keep post</DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="destructive" onClick={() => (setList((l) => l.filter((x) => x.id !== r.id)), toast("Post removed"))}>Remove post</DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onClick={() => setRemoving(r)}>Remove post</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </AdminTd>
@@ -58,7 +60,19 @@ export function ModerationTab({ slug }: { slug: string }) {
           ))}
         </div>
       </Panel>
+      <AdminModal open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remove this post?" subtitle={removing?.title} size="md"
+        footer={
+          <div className="flex w-full items-center gap-2">
+            <span aria-hidden className="h-px min-w-px flex-1" />
+            <AdminButton hierarchy="ghost" onClick={() => setRemoving(null)}>Cancel</AdminButton>
+            <AdminButton onClick={() => (removing && setList((l) => l.filter((x) => x.id !== removing.id)), setRemoving(null), toast("Post removed"))}>Remove post</AdminButton>
+          </div>
+        }>
+        <p className="t-body-m text-a-text-2">Students stop seeing it. It stays hidden for 30 days.</p>
+      </AdminModal>
     </>
   )
 }
 
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Community · 05 Moderation, 05b Remove post, 05c Nothing to review

@@ -119,7 +119,7 @@ const SHORT: Record<string, string> = {
   "ai-ask": "Ask your AI assistant",
   "book-call": "Book a call with you",
   drawdown: "Distance to the loss limits",
-  "coach-feedback": "Trade reviews",
+  "coach-feedback": "Trade reviews · Soon",
   upgrade: "Their tier and the next one",
   "coach-profile": "Your photo and socials",
 }
@@ -465,7 +465,7 @@ function WidgetDetails({
           Cancel
         </Button>
         <Button className="flex-[2]" onClick={() => onAdd({ variant, w: 12, detail, props })}>
-          <Plus /> Add to {pageLabel}
+          Add to {pageLabel} <Plus />
         </Button>
       </div>
     </div>

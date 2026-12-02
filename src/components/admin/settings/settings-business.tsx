@@ -149,7 +149,7 @@ export function Domain() {
           </Affix>
         </Field>
         {d.step === 0 ? (
-          <p className="t-caption text-a-text-2">Students see only your address, never ours. Tip: use a sub-address like academy.yourname.com, so your website keeps working.</p>
+          <p className="t-caption text-a-text-2">Students see only your address, never ours. Use a sub-address like academy.yourname.com so your website keeps working.</p>
         ) : (
           <>
             <p className="flex items-center gap-1.5 t-caption text-a-text-2">
@@ -242,7 +242,7 @@ const EMAILS = [
   { id: "failed", kind: "service", name: "Payment failed", when: "When a card is declined", on: true, subject: "Your payment didn't go through", body: "Hi {first},\n\nWe couldn't take your payment. Update your card here: {link}" },
   { id: "lesson", kind: "activity", name: "New lesson", when: "When you publish a lesson", on: true, subject: "New: {lesson}", body: "{coach} published a new lesson: {lesson}.\n\n{link}" },
   { id: "event", kind: "activity", name: "Live in 1 hour", when: "Before every livestream", on: true, subject: "{event} starts in 1 hour", body: "Join here: {link}" },
-  { id: "feedback", kind: "activity", name: "Feedback answered", when: "When you answer a journal request", on: true, subject: "{coach} reviewed your trade", body: "{coach} left feedback on your {trade} trade.\n\n{link}" },
+  { id: "feedback", kind: "activity", name: "Feedback answered", when: "When you review a student's trade", on: true, subject: "{coach} reviewed your trade", body: "{coach} left feedback on your {trade} trade.\n\n{link}" },
   { id: "miss", kind: "marketing", name: "We miss you", when: "After 14 days without logging in", on: false, subject: "We miss you, {first}", body: "Hi {first},\n\nIt's been a while. Your next lesson is waiting: {link}\n\n{coach}" },
 ]
 

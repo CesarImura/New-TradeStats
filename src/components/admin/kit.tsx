@@ -24,7 +24,7 @@ export function PageHeader({ title, text, actions, guide }: { title: string; tex
                 onClick={() => toast(`Video guide · ${guide}`, { description: "Plays here in the real product. It ends with the offer to let us set it up." })}
                 className="flex h-8 items-center gap-1.5 rounded-a-sm px-2 t-caption text-a-text-2 transition-colors duration-300 hover:text-a-text focus-visible:ring-2 focus-visible:ring-a-border-focus focus-visible:outline-none"
               >
-                <PlayCircle className="size-3.5" /> {guide}
+                {guide} <PlayCircle className="size-3.5" />
               </button>
             )}
             {actions}

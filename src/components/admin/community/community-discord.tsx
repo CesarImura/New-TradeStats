@@ -1,16 +1,18 @@
 "use client"
 
+import { useState } from "react"
 import { Check, LayoutGrid } from "@/components/icons"
 import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Switch } from "@/components/ui/switch"
-import { AdminButton, AdminFilter, Callout, EmptyState, Panel } from "../ui"
+import { AdminButton, AdminFilter, AdminModal, Callout, EmptyState, Panel } from "../ui"
 import { DiscordSetup, SERVER_ROLES, BOT_POSTS } from "./community-parts"
 
 /* ---------- 04 and 05 Discord ---------- */
 
 export function DiscordTab({ d, setD }: { d: DiscordSetup; setD: (n: DiscordSetup | ((c: DiscordSetup) => DiscordSetup)) => void }) {
   const { coach } = useCoach()
+  const [leaving, setLeaving] = useState(false)
   if (!d.connected) {
     return (
       <EmptyState
@@ -24,7 +26,7 @@ export function DiscordTab({ d, setD }: { d: DiscordSetup; setD: (n: DiscordSetu
   }
   return (
     <>
-      <Callout tone="success" icon={<Check className="size-4" />} action={<AdminButton hierarchy="secondary" size="md" onClick={() => toast("Roles checked", { description: "Every member has the role of their tier." })}>Review</AdminButton>}>
+      <Callout tone="success" icon={<Check className="size-4" />} action={<span className="flex gap-2"><AdminButton hierarchy="ghost" size="md" onClick={() => setLeaving(true)}>Disconnect</AdminButton><AdminButton hierarchy="secondary" size="md" onClick={() => toast("Roles checked", { description: "Every member has the role of their tier." })}>Review</AdminButton></span>}>
         Discord connected · {coach.org} Traders · Roles checked 2 min ago
       </Callout>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,572fr)_minmax(0,612fr)]">
@@ -65,6 +67,16 @@ export function DiscordTab({ d, setD }: { d: DiscordSetup; setD: (n: DiscordSetu
           </label>
         </Panel>
       </div>
+      <AdminModal open={leaving} onOpenChange={setLeaving} title="Disconnect Discord?" subtitle="Roles stay as they are, and our bot stops posting. You can connect again anytime." size="md"
+        footer={
+          <div className="flex w-full items-center gap-2">
+            <span aria-hidden className="h-px min-w-px flex-1" />
+            <AdminButton hierarchy="ghost" onClick={() => setLeaving(false)}>Cancel</AdminButton>
+            <AdminButton onClick={() => (setD((x) => ({ ...x, connected: false })), setLeaving(false), toast("Discord disconnected"))}>Disconnect</AdminButton>
+          </div>
+        }>
+        <p className="t-body-m text-a-text-2">Announcements ticked for Discord will fail until you connect it again.</p>
+      </AdminModal>
     </>
   )
 }
@@ -78,3 +90,5 @@ export function DiscordMark({ className = "size-5" }: { className?: string }) {
   )
 }
 
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Community · 04b Not connected, 04c Disconnect

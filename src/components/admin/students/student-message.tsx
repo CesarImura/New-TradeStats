@@ -27,7 +27,7 @@ function Radio({ checked, disabled, onSelect, children }: { checked: boolean; di
   )
 }
 
-/** Students · 04 Message (Figma 1485:74620): one student or a selection. Who gets it as chips you can take off, a subject, the message, and where it arrives. */
+/** Students · 04 Message (Figma 1485:74620; invited recipient: 04b 2840:108835): one student or a selection. Who gets it as chips you can take off, a subject, the message, and where it arrives. */
 export function MessageDialog({ to, onClose }: { to: Student[] | null; onClose: () => void }) {
   const [subject, setSubject] = useState("")
   const [body, setBody] = useState("")
@@ -41,7 +41,11 @@ export function MessageDialog({ to, onClose }: { to: Student[] | null; onClose: 
   const who = all.filter((s) => !removed.includes(s.id))
   const linked = who.filter((s) => s.discord).length
   const discord = who.length > 0 && linked === who.length
-  const title = all.length === 1 ? `Message ${all[0].name}` : `Message ${all.length} students`
+  // Someone who has not joined has no notifications yet: they get it by e-mail only.
+  const notJoined = who.filter((s) => s.joined.startsWith("invited")).length
+  const appOk = notJoined === 0
+  const sendVia: Channel = !appOk && channel === "app" ? "email" : channel
+  const title = who.length === 1 ? `Message ${who[0].name}` : `Message ${who.length} students`
   const count = who.length === 1 ? who[0].name : `${who.length} students`
 
   const close = () => {
@@ -53,9 +57,11 @@ export function MessageDialog({ to, onClose }: { to: Student[] | null; onClose: 
       setRemoved([])
     }, 200)
   }
-  const send = () => {
+  const send = (): void => {
     if (!body.trim() || who.length === 0) return
-    toast(`Message sent to ${count}`, { description: channel === "app" ? "It arrives in their notifications." : channel === "email" ? "It is on its way by e-mail." : "It is on its way in Discord." })
+    // Simulated: with no connection the message stays here, written, and can be sent again.
+    if (typeof navigator !== "undefined" && !navigator.onLine) return void toast.error("Couldn't send the message. Check your connection.", { action: { label: "Try again", onClick: send } })
+    toast(`Message sent to ${count}`, { description: sendVia === "app" ? "It arrives in their notifications." : sendVia === "email" ? "It is on its way by e-mail." : "It is on its way in Discord." })
     close()
   }
 
@@ -64,7 +70,7 @@ export function MessageDialog({ to, onClose }: { to: Student[] | null; onClose: 
       open={!!to}
       onOpenChange={(o) => !o && close()}
       title={title}
-      className="sm:max-w-[600px]"
+      size="lg"
       bodyClassName="gap-5"
       footer={
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
@@ -115,11 +121,18 @@ export function MessageDialog({ to, onClose }: { to: Student[] | null; onClose: 
           {CHANNELS.map((c) =>
             c.id === "discord" ? (
               <span key={c.id} className="flex items-center gap-2">
-                <Radio checked={channel === "discord"} disabled={!discord} onSelect={() => setChannel("discord")}>{c.label}</Radio>
+                <Radio checked={sendVia === "discord"} disabled={!discord} onSelect={() => setChannel("discord")}>{c.label}</Radio>
                 {!discord && <span className="t-caption text-a-text-3">{linked === 0 ? "Not connected" : `${linked} of ${who.length} linked`}</span>}
               </span>
             ) : (
-              <Radio key={c.id} checked={channel === c.id} onSelect={() => setChannel(c.id)}>{c.label}</Radio>
+              c.id === "app" ? (
+                <span key={c.id} className="flex items-center gap-2">
+                  <Radio checked={sendVia === "app"} disabled={!appOk} onSelect={() => setChannel("app")}>{c.label}</Radio>
+                  {!appOk && <span className="t-caption text-a-text-3">{notJoined === who.length ? "Not joined yet" : `${notJoined} not joined yet`}</span>}
+                </span>
+              ) : (
+                <Radio key={c.id} checked={sendVia === c.id} onSelect={() => setChannel(c.id)}>{c.label}</Radio>
+              )
             ),
           )}
         </div>

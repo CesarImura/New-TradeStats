@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { ArrowRight, ArrowUp, ChevronDown, GripVertical, MoreHorizontal, X } from "@/components/icons"
@@ -8,18 +8,19 @@ import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { tiersForNewCourse, useTiers } from "@/lib/data/access"
-import { uid, type Course, type Lesson, type Module } from "@/lib/data/learning"
-import { pictureFrom } from "@/lib/images"
+import { uid, useCatalog, type Course, type Lesson, type Module } from "@/lib/data/learning"
+import type { Pic } from "@/lib/data/art"
 import { cn } from "@/lib/utils"
 import { AdminButton, AdminField, Callout, Dropzone, OptionCard, StepIndicator, adminControl } from "../ui"
-import { uploadQueue } from "./course-parts"
+import { tooBig, uploadQueue } from "./course-parts"
+import { CoverLook } from "./cover-panel"
 
 type Step = "course" | "content"
 type Method = "blank" | "folder" | "links"
 type Found = { module: string; name: string; file?: File; link?: string }
 
 /** Two steps (Flavio, 14/11): who can watch comes from the tiers ("Courses it unlocks"), and is changed on the course's Access tab. */
-/** The prototype's sample folder (Figma Content 05): 3 subfolders, 11 videos and one file that is not a video. */
+/** The prototype's sample folder (Figma Content 03): 3 subfolders, 11 videos and one file that is not a video. */
 const SAMPLE_FOLDER: [string, string[]][] = [
   ["01-market-structure", ["01-how-price-moves.mp4", "02-trends-and-ranges.mp4", "03-support-and-resistance.mp4", "04-reading-the-higher-timeframe.mp4"]],
   ["02-execution", ["01-entries-that-make-sense.mp4", "02-stops-and-targets.mp4", "03-managing-the-trade.mp4", "04-scaling-out.mp4"]],
@@ -63,24 +64,22 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
   const [title, setTitle] = useState("")
   const [titleTried, setTitleTried] = useState(false)
   const [tagline, setTagline] = useState("")
-  const [cover, setCover] = useState<string | undefined>()
+  const [pic, setPic] = useState<Pic | undefined>()
+  // A new course starts on the next colour of the series, so a list of new courses is not all orange; the coach can pick another.
+  const existing = useCatalog(coach).courses
+  const startColor = existing.length % 5
+  const [color, setColor] = useState(startColor)
   const allTiers = useTiers(coach)
   const [method, setMethod] = useState<Method>(initialMethod)
   /** The coach chose how to add videos (the Getting started tour waits for it); "Upload a folder" chose already. */
   const [picked, setPicked] = useState(initialMethod !== "blank")
   const [found, setFound] = useState<Found[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
+  /** Why the first skipped file was left out. */
+  const [skipReason, setSkipReason] = useState("is not a video")
   const [links, setLinks] = useState("")
   const [shut, setShut] = useState<string[]>([])
   const [lastOpen, setLastOpen] = useState(open)
-  if (open !== lastOpen) {
-    setLastOpen(open)
-    if (open) {
-      setStep("course")
-      setMethod(initialMethod)
-      setPicked(initialMethod !== "blank")
-    }
-  }
   const idx = STEPS.findIndex((s) => s.id === step)
   const titleRef = useRef<HTMLInputElement>(null)
   const modulesRef = useRef<HTMLDivElement>(null)
@@ -90,19 +89,33 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
     setDir(way)
     setStep(to)
   }
-  const reset = () => (setTitle(""), setTagline(""), setCover(undefined), setFound([]), setSkipped([]), setLinks(""), setShut([]))
+  const reset = () => (setTitle(""), setTagline(""), setPic(undefined), setColor(startColor), setFound([]), setSkipped([]), setLinks(""), setShut([]))
+  // Every opening starts clean: Cancel, the X and Esc throw the form away (Save as draft is how to keep it), as in the other Admin dialogs.
+  if (open !== lastOpen) {
+    setLastOpen(open)
+    if (open) {
+      reset()
+      setTitleTried(false)
+      setStep("course")
+      setMethod(initialMethod)
+      setPicked(initialMethod !== "blank")
+    }
+  }
 
   const readFolder = (list: FileList | File[]) => {
     const all = [...list].sort((a, b) => ((a as File & { webkitRelativePath?: string }).webkitRelativePath || a.name).localeCompare((b as File & { webkitRelativePath?: string }).webkitRelativePath || b.name, undefined, { numeric: true }))
-    const videos = all.filter((f) => f.type.startsWith("video/") || VIDEO.test(f.name))
-    setSkipped(all.filter((f) => !videos.includes(f)).map((f) => f.name))
+    const isVideo = (f: File) => f.type.startsWith("video/") || VIDEO.test(f.name)
+    const videos = all.filter((f) => isVideo(f) && !tooBig(f))
+    const left = all.filter((f) => !videos.includes(f))
+    setSkipped(left.map((f) => f.name))
+    setSkipReason(left[0] && isVideo(left[0]) ? "is over 4 GB" : "is not a video")
     setFound(
       videos.map((f) => {
         const parts = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || "").split("/").slice(1, -1)
         return { module: parts[0] ? cleanName(parts[0]) || parts[0] : "Module 1", name: cleanName(f.name) || f.name, file: f }
       }),
     )
-    if (!videos.length) toast.error("No videos in that folder. Use MP4, MOV or WebM.")
+    if (!videos.length) toast.error("No videos to upload in that folder. Use MP4, MOV or WebM up to 4 GB.")
   }
   // Prototype shortcut for tours and tests: `?sample=folder` fills the Content step with the sample folder (once per open).
   const sampleParam = useSearchParams().get("sample")
@@ -121,7 +134,7 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
   const skippedNow = method === "links" ? badLinks : skipped
   const rows = method === "folder" ? found : method === "links" ? linkRows : []
   const groups = rows.reduce<Record<string, Found[]>>((g, r) => ((g[r.module] ||= []).push(r), g), {})
-  /** The Content step is 680px tall in Figma (Course 04 and 05); the Course step is 600px. */
+  /** The Content step is 680px tall in Figma (Content 03); the Course step is 600px (Content 02). */
   const tall = step === "content"
 
   const build = () => {
@@ -138,8 +151,8 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
       status: "draft",
       // Open to every tier that unlocks all courses; tiers that picked their courses add it themselves.
       tiers: tiersForNewCourse(allTiers),
-      color: [...title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 5,
-      cover,
+      color,
+      art: pic ? { master: { ...pic, x: 50, y: 50 } } : undefined,
       edited: "just now",
       modules: modules.length ? modules : [{ id: uid("m"), title: "Module 1", lessons: [] }],
     }
@@ -150,6 +163,9 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
     }
     return course
   }
+  // Two courses may share a name; the field says so, because students see only the name and the cover.
+  // Figma Content 02c: the same name only shows a hint under Title; it does not block.
+  const sameName = existing.some((c) => c.title.trim().toLowerCase() === title.trim().toLowerCase())
   const finish = (draftOnly: boolean) => {
     if (!title.trim()) return void toast.error("Give the course a title first.")
     const c = build()
@@ -180,62 +196,51 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
           data-slot="dialog-content"
           className={cn(
             POP,
-            "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] max-w-[880px] -translate-x-1/2 -translate-y-1/2 grid-cols-1 overflow-hidden rounded-a-xl border border-a-border-strong bg-a-panel text-a-text shadow-[0_30px_60px_rgb(0_0_0/0.6)] outline-none sm:grid-cols-[220px_minmax(0,1fr)]",
-            // Figma Modal / Course: top at y=200 on a 1080 screen (18.52svh); the taller Content step (680) sits at y=160 (14.81svh). Centered unless the screen leaves 1rem under it.
-            tall ? "h-[680px] [@media(min-height:817px)]:top-[14.81svh] [@media(min-height:817px)]:-translate-y-0" : "h-[600px] [@media(min-height:775px)]:top-[18.52svh] [@media(min-height:775px)]:-translate-y-0"
+            "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] max-w-[660px] -translate-x-1/2 -translate-y-1/2 grid-cols-1 overflow-hidden rounded-a-xl border border-a-border-strong bg-a-panel text-a-text shadow-a-modal outline-none",
+            // Figma Modal / Course (660 wide, one column with a stepper): 664 tall, top at y=208 on a 1080 screen (19.26svh); the taller Content step (744) sits at y=168 (15.56svh). Centered unless the screen leaves 1rem under it.
+            tall ? "h-[744px] [@media(min-height:900px)]:top-[15.56svh] [@media(min-height:900px)]:-translate-y-0" : "h-[664px] [@media(min-height:842px)]:top-[19.26svh] [@media(min-height:842px)]:-translate-y-0"
           )}
         >
-          <nav aria-label="Steps" className="hidden flex-col gap-1 border-r border-a-border bg-a-sunk px-4 py-6 sm:flex">
-            <DialogPrimitive.Title className="t-heading-s text-a-text">New course</DialogPrimitive.Title>
-            <ol className="mt-3 flex flex-col gap-1">
+          <div className="flex min-h-0 min-w-0 flex-col">
+            <header className="flex items-center gap-2 border-b border-a-border px-6 py-4.5">
+              <DialogPrimitive.Title render={<h2 />} className="t-heading-m text-a-text">New course</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="sr-only">Step {idx + 1} of {STEPS.length}: {STEPS[idx].label}</DialogPrimitive.Description>
+              <span className="flex-1" />
+              <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Close" onClick={() => onOpenChange(false)}><X /></AdminButton>
+            </header>
+            <ol aria-label="Steps" className="flex items-center gap-3 border-b border-a-border px-6 py-3">
               {STEPS.map((st, i) => {
                 const done = i < idx
                 const now = st.id === step
                 return (
-                  <li key={st.id} aria-current={now ? "step" : undefined} className={cn("flex items-center gap-2.5 rounded-a-md px-2.5 py-2 transition-colors duration-300", now && "bg-a-muted")}>
-                    <StepIndicator step={i + 1} state={done ? "done" : now ? "current" : "upcoming"} className="transition-colors duration-300" />
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className={cn("t-body-m", now || done ? "text-a-text" : "text-a-text-2")}>{st.label}</span>
-                      {done && doneText[st.id] && <span className="truncate t-caption text-a-text-3">{doneText[st.id]}</span>}
-                    </span>
-                  </li>
+                  <Fragment key={st.id}>
+                    {i > 0 && <span aria-hidden className="h-px w-8 shrink-0 bg-a-border" />}
+                    <li aria-current={now ? "step" : undefined} className={cn("flex min-w-0 items-center gap-2.5 rounded-a-md px-2.5 py-1.5 transition-colors duration-300", now && "bg-a-muted")}>
+                      <StepIndicator step={i + 1} state={done ? "done" : now ? "current" : "upcoming"} className="transition-colors duration-300" />
+                      <span className="flex min-w-0 flex-col">
+                        <span className={cn("t-body-m", now || done ? "text-a-text" : "text-a-text-2")}>{st.label}</span>
+                        {done && doneText[st.id] && <span className="truncate t-caption text-a-text-3">{doneText[st.id]}</span>}
+                      </span>
+                    </li>
+                  </Fragment>
                 )
               })}
             </ol>
-          </nav>
-
-          <div className="flex min-h-0 min-w-0 flex-col border-a-border sm:border-l-0">
-            <header className="flex items-center gap-2 border-b border-a-border px-6 py-[18px]">
-              <DialogPrimitive.Description render={<h2 />} className="t-heading-m text-a-text">
-                {STEPS[idx].label}
-                <span className="ml-2 t-mono-label text-a-text-3 sm:hidden">New course · {idx + 1}/{STEPS.length}</span>
-              </DialogPrimitive.Description>
-              <span className="flex-1" />
-              <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Close" onClick={() => onOpenChange(false)}><X /></AdminButton>
-            </header>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
               {/* One keyed wrapper per step: it fades in and slides a few pixels from the side we are heading to. */}
               <div key={step} className={cn("flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 motion-safe:ease-out", dir === "back" ? "motion-safe:slide-in-from-left-2" : "motion-safe:slide-in-from-right-2")}>
                 {step === "course" && (
                   <>
-                    <div data-tour="course-title"><AdminField label="Title" error={titleTried && !title.trim() ? "Give the course a title." : undefined}>
+                    <div data-tour="course-title"><AdminField label="Title" error={titleTried && !title.trim() ? "Give the course a title." : undefined} hint={title.trim() && sameName ? "You already have a course with this name." : undefined}>
                       {(p) => <input {...p} ref={titleRef} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && next()} placeholder="e.g. Order flow basics" className={cn(adminControl, "h-11")} />}
                     </AdminField></div>
                     <AdminField label="Short description" optional hint="Students see it under the title. Up to 80 characters.">
                       {(p) => <input {...p} value={tagline} maxLength={80} placeholder="e.g. Read price like a trader" onChange={(e) => setTagline(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && next()} className={cn(adminControl, "h-11")} />}
                     </AdminField>
-                    <div className="flex min-h-[140px] flex-1 flex-col gap-1.5">
+                    <div className="grid gap-1.5" data-tour="course-cover">
                       <span className="t-caption text-a-text">Cover</span>
-                      <div className="relative flex min-h-0 flex-1">
-                        <Dropzone label="Cover picture" title="Drop a file here, or click to choose" hint="Up to 200 MB" icon={<ArrowUp className="size-[22px]" />} accept="image/*" size="md" className="flex-1" onFiles={(f) => void pictureFrom(f[0], { max: 960, quality: 0.8, keep: [] }).then(setCover).catch((err) => toast.error(err instanceof Error ? err.message : "That picture couldn't be used."))}>
-                          {cover && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={cover} alt="Cover" className="absolute inset-0 size-full object-cover" />
-                          )}
-                        </Dropzone>
-                        {cover && <AdminButton hierarchy="secondary" size="md" iconOnly aria-label="Remove the cover" className="absolute top-2 right-2 bg-a-page" onClick={() => setCover(undefined)}><X /></AdminButton>}
-                      </div>
+                      <CoverLook course={{ id: "new", color, art: pic ? { master: pic } : undefined, cover: undefined, status: "draft" }} title={title} tagline={tagline} onColor={setColor} onPicture={setPic} onRemove={() => setPic(undefined)} />
                     </div>
                   </>
                 )}
@@ -244,14 +249,14 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
                   <>
                     <div role="radiogroup" aria-label="How to add content" data-tour="course-method" data-picked={picked || undefined} onKeyDown={radioArrows} className="grid gap-2.5 sm:grid-cols-3">
                       {([["blank", "Start blank", "Empty course, add lessons later"], ["folder", "Upload a folder", "Subfolders become modules"], ["links", "Import links", "YouTube, Vimeo or Loom"]] as const).map(([v, label, text]) => (
-                        <OptionCard key={v} checked={method === v} onSelect={() => (setMethod(v), setPicked(true))} title={label} description={text} />
+                        <OptionCard key={v} side="right" checked={method === v} onSelect={() => (setMethod(v), setPicked(true))} title={label} description={text} />
                       ))}
                     </div>
                     {method === "folder" && rows.length === 0 && (
                       <div data-tour="course-folder-drop" data-picked={picked || undefined} className="flex flex-col"><Dropzone label="Folder of videos" title="Drop a folder of videos or browse" hint="MP4, MOV or WebM · each subfolder becomes a module" icon={<ArrowUp className="size-[22px]" />} directory size="md" onFiles={readFolder} /></div>
                     )}
                     {method === "folder" && rows.length === 0 && (
-                      <p className="-mt-2 t-caption text-a-text-3">Prototype: no folder handy? <button type="button" data-tour="course-sample-folder" onClick={() => readFolder(sampleFolder())} className="rounded-a-xs text-a-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-a-border-focus">Use a sample folder</button></p>
+                      <p className="-mt-2 t-caption text-a-text-3">No folder handy? <button type="button" data-tour="course-sample-folder" onClick={() => readFolder(sampleFolder())} className="rounded-a-xs text-a-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-a-border-focus">Use a sample folder</button></p>
                     )}
                     {method === "blank" && (
                       <div data-tour="course-blank" data-picked={picked || undefined} className="flex flex-col gap-3 rounded-a-10 border border-a-border px-4 py-4">
@@ -275,7 +280,7 @@ export function NewCourse({ open, onOpenChange, area, initialMethod = "blank", o
                           {Object.keys(groups).length} {Object.keys(groups).length === 1 ? "module" : "modules"} · {rows.length} {rows.length === 1 ? "video" : "videos"}{method === "folder" ? ` · ${sizeOf(found.reduce((n, r) => n + (r.file?.size ?? 0), 0))}` : ""}{skippedNow.length ? ` · ${skippedNow.length} ${method === "links" ? (skippedNow.length === 1 ? "line" : "lines") : skippedNow.length === 1 ? "file" : "files"} skipped` : ""}
                         </Callout>
                         {skippedNow.length > 0 && (
-                          <Callout tone="warning"><span className="block truncate">{skippedNow[0]} {method === "links" ? "is not a YouTube, Vimeo or Loom link and will be skipped" : "is not a video and will be skipped"}{skippedNow.length > 1 ? ` (+${skippedNow.length - 1})` : ""}</span></Callout>
+                          <Callout tone="warning"><span className="block truncate">{skippedNow[0]} {method === "links" ? "is not a YouTube, Vimeo or Loom link and will be skipped" : `${skipReason} and will be skipped`}{skippedNow.length > 1 ? ` (+${skippedNow.length - 1})` : ""}</span></Callout>
                         )}
                         <div ref={modulesRef} data-tour="course-folder" className="flex scroll-mt-2 flex-col gap-4">
                           {Object.entries(groups).map(([name, items], gi) => {

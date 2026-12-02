@@ -72,7 +72,7 @@ export const THEME_GROUPS = {
     { title: "Finish", fields: ["widget-finish"], keys: ["widgetFinish"], words: "finish corners grid crosses" },
     {
       title: "Advanced",
-      note: "Widget look is a preset for the widgets only: it sets every setting above at once. Your platform's overall look (fonts, shape, colours) is in Look.",
+      note: "Widget look is a preset for the widgets only: it sets every setting above at once. Your platform's overall look (fonts, shape, colours) is in Theme.",
       fields: ["widget-look"],
       keys: ["widgetStyle"],
       words: "widget style look instrument soft editorial preset advanced",
@@ -102,8 +102,8 @@ const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode; blurb?: s
   { id: "look", label: "Theme", icon: <Wand2 />, blurb: "A ready-made theme to start from. Your colours and logo stay." },
   { id: "layout", label: "Layout", icon: <LayoutGrid />, blurb: "How your platform is laid out: menu, page frame, widgets and spacing." },
   { id: "type", label: "Type", icon: <Type /> },
-  { id: "widgets", label: "Widgets", icon: <LayoutGrid />, heading: "Widgets · all widgets", blurb: "Applies to every widget, on every page. To move or change one widget, use Widgets." },
-  { id: "pages", label: "Widgets", icon: <LayoutGrid />, blurb: "Arrange each page and edit one widget at a time.", search: "Search widgets…" },
+  { id: "widgets", label: "Widget style", icon: <LayoutGrid />, heading: "Widget style · all widgets", blurb: "Applies to every widget, on every page. To move or change one widget, use Arrange." },
+  { id: "pages", label: "Arrange", icon: <LayoutGrid />, blurb: "Arrange each page and edit one widget at a time.", search: "Search widgets…" },
   { id: "menu", label: "Menu", icon: <PanelLeftIcon />, blurb: "What the menu shows and what you call things." },
   { id: "page", label: "Background", icon: <ImageIcon /> },
   { id: "course", label: "Course", icon: <GraduationCap />, blurb: "The page inside a course: which sections show, in what order, and how lessons look." },
@@ -289,7 +289,7 @@ export function SettingsPanel({
           "flex min-w-0 flex-1 flex-col",
           // A card over the canvas: the rail's colour, a fine border, the float shadow and a fade where it scrolls on.
           floating &&
-            "absolute top-5 bottom-5 left-[94px] z-20 w-[336px] flex-none overflow-hidden rounded-a-lg border border-a-border bg-a-page shadow-[0_8px_24px_-4px_rgb(0_0_0/0.6)] after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-14 after:bg-gradient-to-t after:from-a-page after:to-transparent",
+            "absolute top-5 bottom-5 left-[94px] z-20 w-[336px] flex-none overflow-hidden rounded-a-lg border border-a-border bg-a-page shadow-a-panel after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-14 after:bg-gradient-to-t after:from-a-page after:to-transparent",
           collapsed && "hidden",
         )}
       >
@@ -441,7 +441,7 @@ function Group({ group: g, section, draft, onReset, fields }: { group: SettingsG
         <span className="flex-1" />
         {dirty && (
           <button type="button" onClick={() => onReset(g.keys)} className={cn("flex h-6 items-center gap-1 rounded-md px-1.5 t-caption text-muted-foreground hover:bg-muted hover:text-foreground", FOCUS)}>
-            <RotateCcw className="size-3" /> Reset
+            Reset <RotateCcw className="size-3" />
           </button>
         )}
       </div>

@@ -5,16 +5,17 @@ import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { BookOpen, Check, CircleAlert, Mail, Pause, RefreshCw, Send, Trash2 } from "@/components/icons"
+import { Check, CircleAlert, Mail, Pause, RefreshCw, Send, Trash2 } from "@/components/icons"
 import { DEMO_ADMIN } from "@/lib/data/account"
 import { isOfferOnly } from "@/lib/data/access"
+import { alertFor } from "@/lib/data/payment-alerts"
 import { GROUPS, tierFor, type Student } from "@/lib/data/people"
 import { COURSES } from "@/lib/data/sample"
 import { NO_QUESTIONS, useOnboardingSettings, useStudentStart } from "@/lib/data/student-start"
 import { TRADES } from "@/lib/data/trades"
 import { cn } from "@/lib/utils"
 import { useCommunityData } from "../kit"
-import { AdminButton, AdminDrawer, AdminMenu, AdminMenuContent, AdminMenuItem, AdminMenuSeparator, AdminMenuTrigger, AdminProgress, AdminUnderlineTabs, Callout, StepIndicator, adminControl } from "../ui"
+import { AdminButton, AdminDrawer, AdminMenu, AdminMenuContent, AdminMenuItem, AdminMenuSeparator, AdminMenuTrigger, AdminProgress, AdminUnderlineTabs, Callout, StepIndicator, Tag, adminControl } from "../ui"
 import { TabPanel } from "@/components/admin/ui"
 
 /** The prototype's one student who really goes through onboarding (the others are sample data). */
@@ -122,16 +123,19 @@ function WeeklyActivity({ s }: { s: Student }) {
 }
 
 /** The "Review" menu of the callout (Figma 'Admin / Menu · Review', Students 02e): what the coach can do about this student, an icon each, the destructive one last. */
-function ReviewMenu({ kind, first, student: s, onPause, onRemove, onMessage }: { kind: "payment" | "invite" | "other"; first: string; student: Student; onPause: (s: Student) => void; onRemove: (s: Student) => void; onMessage: (s: Student) => void }) {
-  const reviewed = <AdminMenuItem onClick={() => toast("Marked as reviewed", { description: "It stays in the history." })}><Check /> Mark as reviewed</AdminMenuItem>
+type Actions = { onPause: (s: Student) => void; onRemove: (s: Student) => void; onMessage: (s: Student) => void; onRetry: (s: Student) => void; onLink: (s: Student) => void; onReviewed: (s: Student) => void }
+function ReviewMenu({ kind, first, student: s, done, onPause, onRemove, onMessage, onRetry, onLink, onReviewed }: { kind: "payment" | "invite" | "other"; first: string; student: Student; done: boolean } & Actions) {
+  // A dispute is answered in Sales; here the coach can only look at it, pause or remove.
+  const dispute = alertFor(s.name)?.kind === "dispute"
+  const reviewed = <AdminMenuItem disabled={done} onClick={() => onReviewed(s)}><Check /> {done ? "Reviewed" : "Mark as reviewed"}</AdminMenuItem>
   return (
     <AdminMenu>
       <AdminMenuTrigger render={<AdminButton hierarchy="secondary" size="md" />}>Review</AdminMenuTrigger>
       <AdminMenuContent align="end">
         {kind === "payment" ? (
           <>
-            <AdminMenuItem onClick={() => toast("Payment link sent", { description: `${first} gets an e-mail to update the card.` })}><Send /> Send payment link</AdminMenuItem>
-            <AdminMenuItem onClick={() => toast("Retrying the payment", { description: "You'll see the result here." })}><RefreshCw /> Retry now</AdminMenuItem>
+            {!dispute && <AdminMenuItem onClick={() => onLink(s)}><Send /> Send payment link</AdminMenuItem>}
+            {!dispute && <AdminMenuItem onClick={() => onRetry(s)}><RefreshCw /> Retry now</AdminMenuItem>}
             <AdminMenuItem onClick={() => onPause(s)}><Pause /> Pause access</AdminMenuItem>
             {reviewed}
             <AdminMenuSeparator />
@@ -146,7 +150,6 @@ function ReviewMenu({ kind, first, student: s, onPause, onRemove, onMessage }: {
         ) : (
           <>
             <AdminMenuItem onClick={() => onMessage(s)}><Mail /> Send a message</AdminMenuItem>
-            <AdminMenuItem onClick={() => toast(`Opening ${first}'s journal`)}><BookOpen /> Open journal</AdminMenuItem>
             {reviewed}
           </>
         )}
@@ -155,8 +158,8 @@ function ReviewMenu({ kind, first, student: s, onPause, onRemove, onMessage }: {
   )
 }
 
-/** Students · 02 Profile, 02c Activity, 02d Notes (Figma 1485:74566): everything about one student, in the drawer. Their name and money first, then what needs the coach, then the details. */
-export function StudentProfile({ student: s, paused = false, onOpenChange, onMessage, onPause, onRemove }: { student: Student | null; paused?: boolean; onOpenChange: (o: boolean) => void; onMessage: (s: Student) => void; onPause: (s: Student) => void; onRemove: (s: Student) => void }) {
+/** Students · 02 Profile, 02c Activity, 02d Notes (Figma 1485:74566; invited student: 02g 2840:109153): everything about one student, in the drawer. Their name and money first, then what needs the coach, then the details. */
+export function StudentProfile({ student: s, paused = false, reviewed = false, onOpenChange, onChange, onMessage, onPause, onRemove, onRetry, onLink, onReviewed }: { student: Student | null; paused?: boolean; reviewed?: boolean; onOpenChange: (o: boolean) => void; onChange: (s: Student, patch: { tier?: string; group?: string | null }) => void } & Actions) {
   const { coach } = useCoach()
   const [notes, setNotes] = useCommunityData(coach.slug, "student-notes", NO_NOTES)
   const [tab, setTab] = useState<Tab>("overview")
@@ -212,7 +215,6 @@ export function StudentProfile({ student: s, paused = false, onOpenChange, onMes
           <div className="flex w-full flex-wrap items-center gap-2">
             <AdminButton hierarchy={paused ? "secondary" : "danger"} onClick={() => onPause(shown)}>{paused ? "Resume access" : "Pause access"}</AdminButton>
             <span aria-hidden className="h-px min-w-px flex-1" />
-            <AdminButton hierarchy="secondary" onClick={() => toast(`Opening ${first}'s journal`, { description: "Read-only: you see it as they do." })}>Open journal</AdminButton>
             <AdminButton className="max-sm:order-first max-sm:w-full" onClick={() => onMessage(shown)}>Send a message</AdminButton>
           </div>
         )
@@ -249,13 +251,13 @@ export function StudentProfile({ student: s, paused = false, onOpenChange, onMes
           </div>
 
           {shown.reason && (
-            <Callout tone={shown.health === "red" ? "danger" : "warning"} icon={shown.health === "red" ? <CircleAlert className="size-4" /> : undefined} action={<ReviewMenu kind={failed ? "payment" : invited ? "invite" : "other"} first={first} student={shown} onPause={onPause} onRemove={onRemove} onMessage={onMessage} />}>
-              {shown.reason === "Payment failed" ? `${shown.reason} · retrying Wed 12 Nov` : shown.reason}
+            <Callout tone={shown.health === "red" ? "danger" : "warning"} icon={shown.health === "red" ? <CircleAlert className="size-4" /> : undefined} action={<span className="flex items-center gap-2">{reviewed && <Tag>Reviewed</Tag>}<ReviewMenu kind={failed ? "payment" : invited ? "invite" : "other"} first={first} student={shown} done={reviewed} {...{ onPause, onRemove, onMessage, onRetry, onLink, onReviewed }} /></span>}>
+              {shown.reason === "Payment failed" && alertFor(shown.name)?.nextRetry ? `${shown.reason} · next retry ${alertFor(shown.name)!.nextRetry}` : shown.reason}
             </Callout>
           )}
 
           {shown.offer?.failed && (
-            <Callout tone="danger" icon={<CircleAlert className="size-4" />} action={<ReviewMenu kind="payment" first={first} student={shown} onPause={onPause} onRemove={onRemove} onMessage={onMessage} />}>
+            <Callout tone="danger" icon={<CircleAlert className="size-4" />} action={<span className="flex items-center gap-2">{reviewed && <Tag>Reviewed</Tag>}<ReviewMenu kind="payment" first={first} student={shown} done={reviewed} {...{ onPause, onRemove, onMessage, onRetry, onLink, onReviewed }} /></span>}>
               Instalment {shown.offer.paidCount + 1} of {shown.offer.plan} failed · retrying {shown.offer.next}
             </Callout>
           )}
@@ -274,8 +276,8 @@ export function StudentProfile({ student: s, paused = false, onOpenChange, onMes
 
               <section className="flex flex-col gap-2.5">
                 <Label>{shown.offer ? "Tier and plan" : "Tier and group"}</Label>
-                <Row label="Tier" value={shown.offer ? `${tier.name} · ${shown.offer.name}` : tierLabel(tier.id)} options={movable.map((t) => ({ label: tierLabel(t.id), onSelect: () => toast(`${shown.name} moves to ${t.name}`, { description: "Upgrades start now, downgrades at the end of the period." }) }))} />
-                <Row label="Group" value={shown.group ?? "No group"} options={[{ label: "No group", onSelect: () => toast("Removed from the group") }, ...GROUPS.map((g) => ({ label: g.name, onSelect: () => toast(`Added to ${g.name}`, { description: "What a group unlocks starts on its start date." }) }))]} />
+                <Row label="Tier" value={shown.offer ? `${tier.name} · ${shown.offer.name}` : tierLabel(tier.id)} options={shown.offer ? undefined : movable.map((t) => ({ label: tierLabel(t.id), onSelect: () => (t.id === shown.tier ? toast(`Already on ${t.name}.`) : onChange(shown, { tier: t.id })) }))} />
+                <Row label="Group" value={shown.group ?? "No group"} options={[{ label: "No group", onSelect: () => (shown.group ? onChange(shown, { group: null }) : toast("Not in a group.")) }, ...GROUPS.map((g) => ({ label: g.name, onSelect: () => (g.name === shown.group ? toast(`Already in ${g.name}.`) : onChange(shown, { group: g.name })) }))]} />
                 {shown.offer ? (
                   <>
                     <Row label="Payment plan" value={`${shown.offer.plan} payments of €${shown.offer.each.toLocaleString("en")} · ${shown.offer.paidCount} of ${shown.offer.plan} paid`} />
@@ -285,7 +287,7 @@ export function StudentProfile({ student: s, paused = false, onOpenChange, onMes
                 ) : (
                   <Row label="Next payment" value={shown.reason?.includes("retries stopped") ? "Retries stopped" : failed ? "12 Nov" : "30 Nov"} />
                 )}
-                <Row label="Extra access" value={shown.coach ?? "Nobody"} options={[{ label: "Add a course for free", onSelect: () => toast("Pick a course to unlock for this student") }]} />
+                <Row label="Extra access" value={shown.coach ?? "Nobody"} options={[{ label: "Add a course for free", onSelect: () => toast("Pick a course to give this student") }]} />
               </section>
               <Rule />
               <section className="flex flex-col gap-2.5">

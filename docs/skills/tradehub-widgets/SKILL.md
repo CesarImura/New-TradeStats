@@ -1,9 +1,9 @@
 ---
 name: tradehub-widgets
-description: "Use when creating, redesigning, reviewing or adding customization options to TraderHub student dashboard widgets (src/components/widgets): enforces the vault's widget guardrails and includes the anti-AI-look review of widget screenshots. Replaces traderhub-widget-design and traderhub-anti-ai-look."
+description: "Use when creating, redesigning, reviewing or adding customization options to TradeHub student dashboard widgets (src/components/widgets): enforces the vault's widget guardrails and includes the anti-AI-look review of widget screenshots. Replaces traderhub-widget-design and traderhub-anti-ai-look."
 ---
 
-# TraderHub widget design
+# TradeHub widget design
 
 Goal: widgets that each coach can make their own, that never look like generic AI output, and that the system keeps readable whatever the coach picks.
 
@@ -57,3 +57,6 @@ Before adding a control, answer each question in your plan:
 ## Project rules
 - Reply to Gustavo in Portuguese; write code, skills and vault notes in English.
 - Work on a branch; commit, push, open PRs or deploy only when Gustavo asks explicitly.
+
+## Copy words (02/12/2026)
+- "Next unlock" and "Last unlock" (weekly release) stay in the widgets. Any other access wording says "includes", "Included in <tier>" or "See <tier>", never "unlock". Brand "TradeHub"; British English.

@@ -24,6 +24,7 @@ import { MyGroup } from "./my-group"
 import { ACCOUNTS } from "@/lib/data/trades"
 import { DEFAULT_STUDENT_PREFS, STUDENT_PREFS_KEY, type StudentNoticePrefs } from "@/lib/data/student-notifications"
 import { cn } from "@/lib/utils"
+import { demoNow } from "@/lib/clock"
 
 function Row({ label, text, children }: { label: string; text?: string; children: React.ReactNode }) {
   const id = useId()
@@ -208,19 +209,20 @@ export function StudentProfile() {
                 ["lessons", `New ${coach.wording.lesson.toLowerCase()}s`],
                 ["events", "Live sessions and calls, 1 hour before"],
                 ["community", "Announcements"],
+                ["downloads", "New files"],
                 ["email", "Also by e-mail"],
               ] as const
             ).map(([id, label]) => (
               <Row
                 key={id}
                 label={label}
-                text={id === "email" ? (notif.email ? `On since ${notif.emailSince ?? "today"}. We only e-mail what you chose above; turn it off here any time.` : "Off until you switch it on. We only e-mail what you chose above, and you can turn it off here any time.") : undefined}
+                text={id === "email" ? (notif.email ? `On since ${notif.emailSince ?? "today"}. We only e-mail what you chose above; turn it off here anytime.` : "Off until you switch it on. We only e-mail what you chose above, and you can turn it off here anytime.") : undefined}
               >
                 <Switch
-                  checked={notif[id]}
+                  checked={notif[id] ?? DEFAULT_STUDENT_PREFS[id]}
                   onCheckedChange={(v) => {
                     if (id !== "email") return setNotif((n) => ({ ...n, [id]: v }))
-                    const since = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                    const since = demoNow().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
                     setNotif((n) => ({ ...n, email: v, emailSince: v ? since : undefined }))
                     if (v) toast("E-mail notifications on", { description: "We'll e-mail you what you chose above.", action: { label: "Undo", onClick: () => setNotif((n) => ({ ...n, email: false, emailSince: undefined })) } })
                     else toast("E-mail notifications off", { description: "You'll only see them in the app." })
@@ -273,7 +275,7 @@ export function StudentProfile() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Cancel your membership?</DialogTitle>
-            <DialogDescription>You keep everything until 30 Nov. Your account, journal and notes stay; you can come back any time.</DialogDescription>
+            <DialogDescription>You keep everything until 30 Nov. Your account, journal and notes stay; you can come back anytime.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-1.5">
             <Label className="text-[0.8125rem]">Why are you leaving? (optional)</Label>

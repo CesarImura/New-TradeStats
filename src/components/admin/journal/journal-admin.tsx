@@ -81,11 +81,11 @@ export function JournalAdmin() {
         actions={
           tab === "rules" ? (
             <AdminButton hierarchy="secondary" nativeButton={false} render={<a href={`/c/${coach.slug}/journal`} target="_blank" rel="noreferrer" />}>
-              <ExternalLink /> Preview as student
+              Preview as student <ExternalLink />
             </AdminButton>
           ) : (
             <AdminButton hierarchy="secondary" onClick={() => setTab("rules")}>
-              <Settings /> Journal rules
+              Journal rules <Settings />
             </AdminButton>
           )
         }
@@ -308,7 +308,7 @@ function JournalRules() {
         <Panel className="gap-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="t-heading-s text-a-text">Tags</h2>
-            <AdminButton hierarchy="secondary" size="md" onClick={() => setNewTag("")}><Plus /> New tag</AdminButton>
+            <AdminButton hierarchy="secondary" size="md" onClick={() => setNewTag("")}>New tag <Plus /></AdminButton>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {r.tags.map((g) => (
@@ -327,7 +327,7 @@ function JournalRules() {
       <Panel className="gap-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="t-heading-s text-a-text">Strategies and their rules</h2>
-          <AdminButton hierarchy="secondary" size="md" onClick={() => setEditing("new")}><Plus /> New strategy</AdminButton>
+          <AdminButton hierarchy="secondary" size="md" onClick={() => setEditing("new")}>New strategy <Plus /></AdminButton>
         </div>
         <p className="t-body-m text-a-text-2">Students pick one per trade. The journal shows how well each rule is kept.</p>
         {r.strategies.length === 0 && <EmptyState compact title="No strategies yet. Add the first one." />}
@@ -419,7 +419,7 @@ function StrategyModal({ strategy, onClose, onSave }: { strategy: Strategy | "ne
         {rules.map((rule, i) => (
           <input key={i} aria-label={`Rule ${i + 1}`} value={rule} placeholder={i === 0 ? "Wait for the 5-min range to close" : "Stop under the range low"} onChange={(e) => setRules((r) => r.map((x, j) => (j === i ? e.target.value : x)))} className={cn(adminControl, "h-11")} />
         ))}
-        <AdminButton hierarchy="ghost" size="md" className="w-fit" onClick={() => setRules((r) => [...r, ""])}><Plus /> Add a rule</AdminButton>
+        <AdminButton hierarchy="ghost" size="md" className="w-fit" onClick={() => setRules((r) => [...r, ""])}>Add a rule <Plus /></AdminButton>
       </fieldset>
     </AdminModal>
   )

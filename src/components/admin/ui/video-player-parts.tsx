@@ -55,7 +55,7 @@ export function NextUp({ title, onPlay, onCancel, onReplay }: { title: string; o
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <AdminButton size="md" onClick={onPlay}>Play now</AdminButton>
-          <AdminButton hierarchy="secondary" size="md" onClick={onReplay}><Replay /> Replay</AdminButton>
+          <AdminButton hierarchy="secondary" size="md" onClick={onReplay}>Replay <Replay /></AdminButton>
           <AdminButton hierarchy="ghost" size="md" onClick={onCancel}>Cancel</AdminButton>
         </div>
       </div>

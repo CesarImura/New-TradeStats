@@ -1,5 +1,5 @@
 
-# Anti "AI look" review for TraderHub widgets
+# Anti "AI look" review for TradeHub widgets
 
 The team's own finding: brand gradients, glows and washes made widgets look "very vibe coded" (vault: `Learnings/Decorative brand effects make widgets look cheap.md`), and widgets still "look the same across coaches" (`Updates/2026-10-21 Feedback on wizard, editor, preview and widgets.md`, point 4). This skill makes that judgement repeatable.
 

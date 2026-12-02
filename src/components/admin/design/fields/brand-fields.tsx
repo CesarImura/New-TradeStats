@@ -1,6 +1,7 @@
 "use client"
 import { useDesign } from "./design-context"
 import { useRef, useState } from "react"
+import { UPLOAD_FAILED, simulatedUploadFail } from "../upload-sim"
 import { Callout } from "@/components/admin/ui"
 import { ImagePlus, Palette, Trash2 } from "@/components/icons"
 import { toast } from "@/lib/toast"
@@ -62,12 +63,17 @@ export function ImportSiteField() {
   const { change } = useDesign()
   const [url, setUrl] = useState("")
   const [what, setWhat] = useState({ colours: true, fonts: true })
-  const [state, setState] = useState<"idle" | "loading" | "done">("idle")
+  const [state, setState] = useState<"idle" | "loading" | "done" | "failed">("idle")
   const host = url.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "")
+  // A real address: words and dots, a last part of two letters or more ("a.b" and "  .  " are not).
+  const valid = /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(host)
+  const picked = what.colours || what.fonts
   const run = () => {
-    if (!host.includes(".")) return
+    if (!valid || !picked) return
     setState("loading")
     window.setTimeout(() => {
+      // Simulated failure: an address with "unreachable" in it (or on .invalid) can't be read.
+      if (/unreachable|\.invalid$/i.test(host)) return setState("failed")
       const h = [...host].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
       if (what.colours) {
         const primary = BRAND_COLORS[h % BRAND_COLORS.length]
@@ -86,7 +92,7 @@ export function ImportSiteField() {
       <Field id="import-site" label="Website" hint="Colours and fonts">
         <div className="flex items-center gap-2">
           <Input aria-label="Website" placeholder="yourcoaching.com" value={url} onChange={(e) => (setUrl(e.target.value), setState("idle"))} onKeyDown={(e) => e.key === "Enter" && run()} className="min-w-0 flex-1" />
-          <Button variant="outline" onClick={run} disabled={!host.includes(".") || state === "loading"}>
+          <Button variant="outline" onClick={run} disabled={!valid || !picked || state === "loading"}>
             {state === "loading" ? "Reading…" : "Import"}
           </Button>
         </div>
@@ -98,17 +104,24 @@ export function ImportSiteField() {
             type="button"
             aria-pressed={what[k]}
             onClick={() => (setWhat({ ...what, [k]: !what[k] }), setState("idle"))}
-            className={cn("h-9 rounded-full border px-4 t-body-m capitalize outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-a-border-focus", what[k] ? "border-a-border-active bg-a-raised text-a-text" : "border-a-border text-a-text-2 hover:border-a-border-strong")}
+            className={cn("h-9 rounded-full border px-4 t-body-m capitalize outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-a-border-focus", what[k] ? "border-[var(--admin-color-control-on)] bg-a-raised text-a-text" : "border-a-border text-a-text-2 hover:border-a-border-strong")}
           >
             {k}
           </button>
         ))}
       </div>
+      {!picked && <span className="t-caption text-a-text-3">Pick colours, fonts or both to import.</span>}
+      {state === "failed" && (
+        <Callout tone="danger" role="alert">
+          We couldn&apos;t read {host}. Check the address and try again.
+          <button type="button" onClick={run} className="ml-2 underline outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus">Try again</button>
+        </Callout>
+      )}
       {state === "done" && (
         <Callout tone="success" aria-live="polite">
           Imported {what.colours && "a brand and highlight colour"}
           {what.colours && what.fonts && " and "}
-          {what.fonts && "a font pair"} from {host}. Review them below. (Sample import in the prototype.)
+          {what.fonts && "a font pair"} from {host}. Review them below.
         </Callout>
       )}
       {state === "idle" && !host && <span className="t-caption text-a-text-3">Your site&apos;s colours and fonts are a good start. You review them before they apply.</span>}
@@ -119,9 +132,20 @@ export function ImportSiteField() {
 
 export function NameField() {
   const { coach, change } = useDesign()
+  // Empty while typing is fine; the name is only saved when it has letters, and leaving the field empty brings the last name back.
+  const [text, setText] = useState<string | null>(null)
   return (
     <Field id="name" label="Platform name">
-      <Input aria-label="Platform name" value={coach.name} onChange={(e) => change({ content: { name: e.target.value } }, "name")} />
+      <Input
+        aria-label="Platform name"
+        maxLength={40}
+        value={text ?? coach.name}
+        onChange={(e) => {
+          setText(e.target.value)
+          if (e.target.value.trim()) change({ content: { name: e.target.value } }, "name")
+        }}
+        onBlur={() => setText(null)}
+      />
     </Field>
   )
 }
@@ -134,10 +158,14 @@ export function LogoField() {
   const pickColor = (c: string) => change({ theme: { primary: c, primaryForeground: onColor(c) } }, "primary")
 
   const [logoError, setLogoError] = useState<string | null>(null)
+  const [failedLogo, setFailedLogo] = useState<File | null>(null)
   const onFile = async (file: File) => {
     // Figma Style · 01c Brand · Logo too large: a file over 2 MB is refused with the limit (the picture is kept small anyway).
     if (file.size > 2 * 1024 * 1024) return setLogoError(`That file is ${(file.size / 1048576).toFixed(1)} MB. Use a PNG or SVG under 2 MB.`)
     setLogoError(null)
+    // Simulated failure (docs/editor-menu-style.md): a file with "fail" or "offline" in its name loses the connection; Try again keeps it.
+    if (simulatedUploadFail(file)) return (setFailedLogo(file), setLogoError(UPLOAD_FAILED))
+    setFailedLogo(null)
     let small: string
     try {
       small = await pictureFrom(file, { max: 256, type: "image/png", keep: ["svg"] })
@@ -162,12 +190,12 @@ export function LogoField() {
         )}
         <div className="flex flex-wrap gap-1.5">
           <Button variant="outline" size="sm" onClick={() => input.current?.click()}>
-            <ImagePlus /> {coach.logo ? "Replace" : "Upload logo"}
+            {coach.logo ? "Replace" : "Upload logo"} <ImagePlus />
           </Button>
           {/* Its colours again, for a logo uploaded before (they show by themselves after an upload). */}
           {coach.logo && !suggested.length && (
             <Button variant="ghost" size="sm" onClick={async () => setSuggested(await colorsFromLogo(coach.logo!))} title="Use a colour from your logo">
-              <Palette /> Colours
+              Colours <Palette />
             </Button>
           )}
           {coach.logo && (
@@ -188,7 +216,12 @@ export function LogoField() {
           }}
         />
       </div>
-      {logoError && <Callout tone="danger" role="alert">{logoError}</Callout>}
+      {logoError && (
+        <Callout tone="danger" role="alert">
+          {logoError}
+          {failedLogo && <button type="button" onClick={() => onFile(new File([failedLogo], "logo.png", { type: failedLogo.type }))} className="ml-2 underline outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus">Try again</button>}
+        </Callout>
+      )}
       {suggested.length > 0 && (
         <div className="flex items-center gap-2 rounded-[4px] bg-muted p-2 t-caption">
           <span className="text-muted-foreground">From your logo</span>

@@ -45,3 +45,9 @@ Gustavo approved these on 19/11/2026. Read the reference file of the component y
 - Offer-only tier (`cadence: "offer"`, `isOfferOnly`): no price of its own, hidden from the sales page and checkout, and it never shows a price or a switch/upgrade on the student side ("Included in your offer").
 - Offer plans are free lists of amounts (`OfferPlan.payments`, first today, the rest monthly) that must add up to the total; equal plans follow the price, edited ones keep their amounts, a changed sender price rescales (`scalePlan`).
 - Chart tab pairs (Revenue / Members) share one chart: same orange bars from `component/chart-bar/*`, same tooltip; the Members value for the current month comes from the tiers, never typed.
+
+## Disclosure, shadows and modal sizes (02/12/2026)
+- `Admin / Disclosure` (3036:3366) with `Admin / _Base Disclosure` (3036:3181), Editor · 02 Controls: chevron + label (More options / Fewer options), Open Off/On × State Default/Hover (ON_HOVER, Dissolve, Ease Out, 0.3 s). The code `More` control should cite `Figma 'Editor · 02 Controls'` in its comment (pending Gustavo's sentence).
+- Shadow tokens: `--admin-shadow-modal|popover|chip|panel` in `src/app/admin-effects.css` = Figma effect styles `Admin / Shadow / *`. Test: compiled CSS has `.shadow-a-*` and the computed `box-shadow` is unchanged.
+- `AdminModal` sizes: sm 420, md 480, lg 600, default 560; Figma modals follow the same widths.
+- Field `Admin / _Base Field`: properties `Show Label Hint` and `Label Hint Text` (hint on the label row); the Optional text of the label is separate. Never show both with the same word.

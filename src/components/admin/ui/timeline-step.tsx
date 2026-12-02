@@ -92,7 +92,7 @@ export function TimelineStep({
                 <span className="flex shrink-0 items-center gap-2">
                   {guide && (
                     <AdminButton hierarchy="ghost" onClick={guide.onClick} className="text-a-text-2">
-                      <PlayCircle /> {guide.label}
+                      {guide.label} <PlayCircle />
                     </AdminButton>
                   )}
                   {onEdit && (

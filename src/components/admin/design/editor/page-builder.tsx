@@ -25,6 +25,7 @@ import { DropRect, GapAreas, GapStore, SizePill, SnapGrid } from "./drag-marks"
 import { useArrange, type Arrange } from "./use-arrange"
 import { BODY, BodyCtx, colsLabel, DEVICE_HEIGHT, DEVICE_WIDTH, HANDLES, inWidget, NEW, PAD, REST, rowsLabel, same, setCursor, SHELL_CSS, ShellFrame, ZOOMS, type Carried, type Device, type Mark } from "./canvas-parts"
 import { WidgetMenu } from "./widget-menu"
+import { TODAY_LONG } from "@/lib/clock"
 
 export { useArrange, type Arrange, type Device }
 
@@ -46,6 +47,7 @@ export function ArrangeCanvas({
   allWidgets,
   shell,
   onPick,
+  failed,
 }: {
   arrange: Arrange
   coach: Coach
@@ -61,6 +63,8 @@ export function ArrangeCanvas({
   shell?: boolean
   /** A click on a part of the platform that is not a widget: the setting that changes it. */
   onPick?: (target: PickTarget) => void
+  /** The publish-failed callout is up: the canvas's notices start below it, so "Try again" stays reachable. */
+  failed?: boolean
 }) {
   const ctx = useCoach()
   const { page, layout, selected, setSelected, updateItem, removeWidget, duplicateWidget, moveTo, setMeasure } = arrange
@@ -160,8 +164,7 @@ export function ArrangeCanvas({
     const base = committed.current
     const next = p ? dropAt(base, card, mark?.at ?? { end: true }, p.opts) : null
     if (!p || !next || same(base, next)) return false
-    arrange.commitTiles(next, key)
-    return true
+    return arrange.commitTiles(next, key)
   }
 
   // Moving a card: press and drag; it follows the pointer, a rectangle shows where it lands and the cards in its way spring aside. A click
@@ -249,10 +252,31 @@ export function ArrangeCanvas({
       if (!reduce) animate(mv.s, 1.01, GRID_SPRING)
       frame.update(tick, true)
     }
-    const up = () => {
+    // Esc lets go of the card where it was: nothing is saved.
+    const escape = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || !mv) return
+      ev.preventDefault()
+      ev.stopPropagation()
+      off()
+      document.body.style.cursor = ""
+      cancelFrame(tick)
+      clearTimeout(rest)
+      previewing.current = false
+      setSnapTop(null)
+      setMoving(null)
+      setHold(null)
+      setGridResizing(false)
+      // The button is still down: the click that comes with its release selects nothing.
+      window.addEventListener("pointerup", () => setTimeout(() => (dragged.current = false), 60), { once: true })
+    }
+    const off = () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
       window.removeEventListener("pointercancel", up)
+      window.removeEventListener("keydown", escape, true)
+    }
+    const up = () => {
+      off()
       document.body.style.cursor = ""
       cancelFrame(tick)
       if (!mv) return
@@ -278,6 +302,7 @@ export function ArrangeCanvas({
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", up)
+    window.addEventListener("keydown", escape, true)
   }
 
   // A card's edge or corner: press and drag, no need to select first. Only that card changes. The card under the pointer is glued to it: its box
@@ -337,10 +362,11 @@ export function ArrangeCanvas({
       }
     }
     frame.update(tick, true)
-    const up = () => {
+    const finish = () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
       window.removeEventListener("pointercancel", up)
+      window.removeEventListener("keydown", escape, true)
       cancelFrame(tick)
       setSnapTop(null)
       setCursor("")
@@ -348,14 +374,26 @@ export function ArrangeCanvas({
       setPill(null)
       setHold(null)
       dragged.current = true
-      setTimeout(() => (dragged.current = false), 60)
-      if (!same(base, next)) arrange.commitTiles(next, `${w.id}-resize-${uid()}`)
       // The measuring hooks of the widgets (what fits, which Detail) run once now, with the card at its snapped size.
       setTimeout(() => setGridResizing(false), 380)
+    }
+    const up = () => {
+      finish()
+      setTimeout(() => (dragged.current = false), 60)
+      if (!same(base, next)) arrange.commitTiles(next, `${w.id}-resize-${uid()}`)
+    }
+    // Esc puts the card back at the size it had: nothing is saved.
+    const escape = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return
+      ev.preventDefault()
+      ev.stopPropagation()
+      finish()
+      window.addEventListener("pointerup", () => setTimeout(() => (dragged.current = false), 60), { once: true })
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", up)
+    window.addEventListener("keydown", escape, true)
   }
 
   // A widget from the library: a rectangle follows the pointer over the page; dropping adds it there.
@@ -405,6 +443,8 @@ export function ArrangeCanvas({
     // Dropped where no card would take it, it goes to the end of the page.
     if (land(w, mark, `drop-${w.id}`)) setSelected(w.id)
   }
+  // The gallery drag ended without a drop (Esc, or released off the page): no landing spot stays behind.
+  if (!incoming && arriving) setArriving(null)
   // What the grid draws right now: the page, or while a line is dragged, the page as the line has it.
   // A move or a drop in progress shows the page with the card at its landing spot (the cards it pushes spring aside); a card from the library is not drawn there.
   const preview = moving?.preview ?? arriving?.preview ?? null
@@ -426,12 +466,35 @@ export function ArrangeCanvas({
   }
   /** Removes a card after it has faded out; its neighbours take the room then. */
   const removeAnimated = (id: string) => {
-    if (reduce || arrange.pinned(id) || leaving) return removeWidget(id)
+    // The keyboard goes to the next card (or the canvas), not back to the top of the document.
+    const order = shown.map((c) => c.id)
+    const at = order.indexOf(id)
+    const nextId = order[at + 1] ?? order[at - 1]
+    const remove = () => {
+      if (!removeWidget(id)) return
+      requestAnimationFrame(() => (wrapOf(nextId) ?? area.current)?.focus({ preventScroll: true }))
+    }
+    if (reduce || arrange.pinned(id) || leaving) return remove()
     setLeaving(id)
     setTimeout(() => {
       setLeaving(null)
-      removeWidget(id)
+      remove()
     }, 150)
+  }
+  const wrapOf = (id: string | undefined) => (id ? grid.current?.querySelector<HTMLElement>(`[data-wrap-id="${CSS.escape(id)}"]`) : null)
+  /** Arrows on a card with the keyboard: move it one step; with Shift, resize it. */
+  const arrowKeys = (e: React.KeyboardEvent, id: string, band: boolean) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] }[e.key]
+    if (!step || e.metaKey || e.ctrlKey || e.altKey) return false
+    e.preventDefault()
+    if (band) {
+      arrange.say("This part stays full width, in its place.")
+      return true
+    }
+    ;(e.shiftKey ? arrange.grow : arrange.nudge)(id, step[0], step[1])
+    // The grid may put the card elsewhere in the document: keep the keyboard on it.
+    requestAnimationFrame(() => wrapOf(id)?.focus({ preventScroll: false }))
+    return true
   }
 
   // What a card's menu and quick bar call: always the latest, so a card that was not drawn again (it only moved) never acts on an old layout.
@@ -572,7 +635,7 @@ export function ArrangeCanvas({
     <>
               {page === "home" && (
                 <div className={cn("mb-[var(--page-gap)] flex flex-col gap-1 opacity-80", !shellOn && "pointer-events-none")}>
-                  <span className="eyebrow">Monday, 12 October</span>
+                  <span className="eyebrow">{TODAY_LONG}</span>
                   <h1 className="text-3xl leading-tight">Good morning, {DEMO_STUDENT.first}</h1>
                 </div>
               )}
@@ -638,7 +701,8 @@ export function ArrangeCanvas({
                         data-widget-wrap
                         role="group"
                         tabIndex={0}
-                        aria-label={`${getWidget(w.type)?.name ?? "Widget"}${selected === w.id ? ", selected" : ""}. Press Enter to select, Delete to remove.`}
+                        data-wrap-id={w.id}
+                        aria-label={`${getWidget(w.type)?.name ?? "Widget"}${selected === w.id ? ", selected" : ""}. Press Enter to select, arrows to move, Shift and arrows to resize, Delete to remove.`}
                         className={cn(
                           "group/wrap relative h-full touch-none rounded-(--radius) outline-none transition-[opacity,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                           fresh.has(w.id) && "hb-enter",
@@ -648,7 +712,7 @@ export function ArrangeCanvas({
                         )}
                         onPointerDown={(e) => act.current.startMove(e, w)}
                         onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+                          if (e.target !== e.currentTarget || arrowKeys(e, w.id, info.band) || (e.key !== "Enter" && e.key !== " ")) return
                           e.preventDefault()
                           setSelected(w.id)
                         }}
@@ -712,13 +776,14 @@ export function ArrangeCanvas({
     <PageTitleShownContext.Provider value={!layout.items.some((w) => w.type === "page-header")}>
     <CoachContext.Provider value={canvasCtx}>
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      <Toaster id={CANVAS_TOASTS} position="top-right" offset={{ top: 60, right: 16 }} />
+      <Toaster id={CANVAS_TOASTS} position="top-right" offset={{ top: failed ? 180 : 60, right: 16 }} />
       {/* Stacked (narrow screens) the prototype bar sits over the bottom right: room at the foot lets the last cards scroll clear of it. */}
       <div className="relative h-full min-h-[60svh] lg:min-h-0">
       {/* The workspace: a mid grey round the page, so the page (in the coach's colours) always stands out from the editor's black panels. */}
       <div
         ref={area}
-        className={cn("h-full min-w-0 overflow-auto px-12 pt-16 pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", spaceDown && "cursor-grab active:cursor-grabbing")}
+        tabIndex={-1}
+        className={cn("outline-none h-full min-w-0 overflow-auto px-12 pt-16 pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", spaceDown && "cursor-grab active:cursor-grabbing")}
         onClick={() => setSelected(null)}
         onPointerDownCapture={startPan}
       >
@@ -768,14 +833,14 @@ export function ArrangeCanvas({
         </div>
       </div>
       {/* The floating bar under the page (Figma Admin / Editor Zoom): a Panel with ghost buttons, 16 px from the bottom. */}
-      <div role="toolbar" aria-label="Canvas" className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-a-md border border-a-border bg-a-panel p-1">
-        <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Zoom out" title="Zoom out (⌘ −)" onClick={() => stepZoom(-1)}>
+      <div role="toolbar" aria-label="Canvas" className="absolute bottom-4 left-1/2 z-[15] flex -translate-x-1/2 items-center gap-0.5 rounded-a-md border border-a-border bg-a-panel p-1">
+        <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Zoom out" title="Zoom out (⌘ −)" disabled={scale <= ZOOMS[0] + 0.001} onClick={() => stepZoom(-1)}>
           <Minus />
         </AdminButton>
         <AdminButton hierarchy="ghost" size="md" className="min-w-12 t-mono-data tabular-nums" title="Fit to screen (⌘ 0)" aria-label={`Zoom ${Math.round(scale * 100)}%. Fit to screen`} onClick={() => setZoom("fit")}>
           {Math.round(scale * 100)}%
         </AdminButton>
-        <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Zoom in" title="Zoom in (⌘ +)" onClick={() => stepZoom(1)}>
+        <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Zoom in" title="Zoom in (⌘ +)" disabled={scale >= ZOOMS[ZOOMS.length - 1] - 0.001} onClick={() => stepZoom(1)}>
           <Plus />
         </AdminButton>
         <span aria-hidden className="mx-1 h-5 w-px bg-a-border" />

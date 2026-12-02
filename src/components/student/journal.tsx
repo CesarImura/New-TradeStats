@@ -332,7 +332,7 @@ function MyFeedback({ trades, onOpen }: { trades: T[]; onOpen: (id: string) => v
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="grid content-start gap-3">
-        {answered.length === 0 && <p className="rounded-(--radius) border border-dashed p-8 text-center text-sm text-muted-foreground">No feedback yet. Open a trade and press “Please review”.</p>}
+        {answered.length === 0 && <p className="rounded-(--radius) border border-dashed p-8 text-center text-sm text-muted-foreground">No feedback yet. Open a trade and ask for a review.</p>}
         {answered.map((t) => {
           const last = [...t.thread].reverse().find((m) => m.from === "coach")!
           return (
@@ -494,7 +494,7 @@ function TradeDetail({ trade: t, onClose }: { trade: T | null; onClose: () => vo
                     toast(`Sent to ${coach.coachName}`, { description: "You get a notification when the feedback is there." })
                   }}
                 >
-                  <MessageSquareReply /> Please review
+                  <MessageSquareReply /> Ask for a review
                 </Button>
               </div>
             ) : (

@@ -13,10 +13,10 @@ import { LINKS, money, NOW_ISO, NO_LINKS, NO_OFFERS, OFFERS, planFirst, readLink
 import { useCommunityData } from "./kit"
 import { useNewPlatform } from "./use-new-platform"
 
-type Filter = "all" | "payments" | "journal" | "students"
+type Filter = "all" | "payments" | "students"
 type Notice = { id: string; kind?: NoticeKind; title: string; detail: string; time: string; icon: React.ComponentType<{ className?: string }>; tone: string; filters: Filter[]; href: string }
 
-/** Sample items from Figma "Overview · 03 Notifications" (524:11637) and 02c (offers: a failed instalment, a link opened, an offer paid). The first four start unread. */
+/** Sample items from Figma "Overview · 02 Notifications" (524:11637; Overview 02, 02b, 02c: empty and offers: a failed instalment, a link opened, an offer paid). The first four start unread. */
 const NOTICES: Notice[] = [
   { id: "n1", kind: "failed", title: "Instalment failed · Marco Bellini", detail: "Coaching Gold €1,500 · retrying 25 Nov", time: "2 h", icon: CircleAlert, tone: "text-a-danger", filters: ["payments", "students"], href: "sales?tab=transactions" },
   { id: "n2", title: "Offer link opened · Daniel Okoye", detail: "Coaching Platinum · opened 3 min ago", time: "3 min", icon: Eye, tone: "text-a-text-2", filters: ["students"], href: "sales?tab=offers" },
@@ -30,7 +30,6 @@ const INITIALLY_READ = ["n5", "n6"]
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "payments", label: "Payments" },
-  { id: "journal", label: "Journal" },
   { id: "students", label: "Students" },
 ]
 
@@ -87,7 +86,7 @@ export function NotificationsMenu({ base, anchorRef, paused = false }: { base: s
           >
         <div className="flex shrink-0 items-center gap-2 px-4 py-3.5">
           <PopoverPrimitive.Title className="t-heading-s text-a-text">Notifications</PopoverPrimitive.Title>
-          <PopoverPrimitive.Description className="sr-only">Payments, journal requests and live reminders</PopoverPrimitive.Description>
+          <PopoverPrimitive.Description className="sr-only">Payments, student activity and live reminders</PopoverPrimitive.Description>
           {unreadShown > 0 && <Tag>{unreadShown > 99 ? "99+" : unreadShown} new</Tag>}
           <AdminButton hierarchy="ghost" size="md" className="ml-auto" disabled={unread === 0} onClick={() => markRead(...notices.map((n) => n.id))}>
             Mark all read
@@ -99,7 +98,7 @@ export function NotificationsMenu({ base, anchorRef, paused = false }: { base: s
             <EmptyState
               icon={Bell}
               title="You're all caught up"
-              description="Payments, requests and live reminders show up here."
+              description="Payments, student activity and live reminders show up here."
               actions={
                 <AdminButton hierarchy="secondary" nativeButton={false} render={<Link href={`${base}/settings?tab=notifications`} onClick={() => setOpen(false)} />}>
                   Notification settings

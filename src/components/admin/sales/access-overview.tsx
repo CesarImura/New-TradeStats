@@ -1,7 +1,7 @@
 "use client"
 
 import { useCoach } from "@/components/coach/coach-provider"
-import { ACCESS_FEATURES, courseTiers, isFreeTier, saveAccess, useAccess, useTiers } from "@/lib/data/access"
+import { ACCESS_FEATURES, courseTiers, featureTiers, isFreeTier, saveAccess, useAccess, useTiers } from "@/lib/data/access"
 import { saveCatalog, useCatalog } from "@/lib/data/learning"
 import { Check } from "@/components/icons"
 import { AdminFilter, AdminTable, AdminTableHead, AdminTd, AdminTh, AdminTr, Tag } from "../ui"
@@ -36,22 +36,21 @@ export function AccessOverview() {
       }),
     }))
   // The free tier isn't listed, but a feature without a saved choice starts with every paid tier from `from` on.
-  const featureTiers = (id: string, from: number) => access.features?.[id] ?? tiers.slice(from).map((t) => t.id)
-  const setFeature = (id: string, from: number, tier: string, on: boolean) =>
+  const setFeature = (id: string, tier: string, on: boolean) =>
     saveAccess(coach.slug, (a) => {
-      const current = a.features?.[id] ?? tiers.slice(from).map((t) => t.id)
+      const current = featureTiers(a, allTiers, id)
       return { ...a, features: { ...a.features, [id]: on ? [...new Set([...current, tier])] : current.filter((t) => t !== tier) } }
     })
 
   const rows = [
     ...courses.map((c) => ({ id: c.id, name: c.title, kind: "Course", note: c.status !== "published" ? c.status : "", has: (t: string) => courseTiers(c, all).includes(t), set: (t: string, on: boolean) => setCourse(c.id, t, on) })),
-    ...ACCESS_FEATURES.map((f) => ({ id: f.id, name: f.name, kind: "Feature", note: "", has: (t: string) => featureTiers(f.id, f.from).includes(t), set: (t: string, on: boolean) => setFeature(f.id, f.from, t, on) })),
+    ...ACCESS_FEATURES.map((f) => ({ id: f.id, name: f.name, kind: "Feature", note: "", has: (t: string) => featureTiers(access, allTiers, f.id).includes(t), set: (t: string, on: boolean) => setFeature(f.id, t, on) })),
   ]
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="t-body-m text-a-text-2">What each tier unlocks. Click a check to change it.</p>
+        <p className="t-body-m text-a-text-2">What each tier includes. Click a check to change it.</p>
         <AdminFilter
           label="Locked content"
           ariaLabel="Locked content"

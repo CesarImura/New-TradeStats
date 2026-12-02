@@ -6,7 +6,7 @@ Não é aconselhamento jurídico: o texto de lei é citado, a leitura para o pro
 
 ## 1. Recomendação em uma página
 
-1. **Manter a página Notifications, mas com quatro blocos em vez de uma tabela só**: (a) *Always on*, avisos que o coach não pode desligar; (b) *Activity*, avisos configuráveis por canal; (c) *Daily summary*; (d) *Product news from Traderhub*, marketing nosso, desligado por padrão.
+1. **Manter a página Notifications, mas com quatro blocos em vez de uma tabela só**: (a) *Always on*, avisos que o coach não pode desligar; (b) *Activity*, avisos configuráveis por canal; (c) *Daily summary*; (d) *Product news from TradeHub*, marketing nosso, desligado por padrão.
 2. **E-mail só para o que exige ação.** Padrão de e-mail ligado apenas para pagamento falhou. Nova venda, upload e lembrete de live ficam só no sino por padrão.
 3. **Resumo diário só é enviado se aconteceu algo** (regra do Circle: não envia digest vazio).
 4. **Avisos obrigatórios visíveis e travados** (segurança da conta, cobrança do plano e termos, exigências de pagamento/identidade do parceiro de pagamentos). O coach vê que existem, não pode desligá-los.
@@ -99,7 +99,7 @@ What we tell you about, in the bell and by e-mail.
 
 ALWAYS ON  (you can't turn these off)
   Security            New sign-in, password or e-mail change         [Required] bell + e-mail
-  Plan and invoices   Your Traderhub plan, invoices, new terms        [Required] bell + e-mail
+  Plan and invoices   Your TradeHub plan, invoices, new terms        [Required] bell + e-mail
   Payouts             Your payment partner needs something from you   [Required] bell + e-mail
 
 ACTIVITY                                     In the bell    By e-mail
@@ -112,7 +112,7 @@ DAILY SUMMARY                                              [off]
   One e-mail each morning, only if something happened.
 
 PRODUCT NEWS FROM TRADERHUB                                [off]
-  Tips and new features. You can stop them at any time.
+  Tips and new features. You can stop them anytime.
 ```
 
 Mudanças em relação ao que já existe no código:
@@ -136,7 +136,7 @@ Esforço: pequeno no código (mesma página, novas seções) e no Figma (a tela 
 Decisões do Gustavo:
 1. Aprovar a estrutura da seção 7 (quatro blocos)?
 2. Padrão de e-mail: só "Payment failed" ligado?
-3. Pôr "Product news from Traderhub" já agora ou só quando houver o que enviar?
+3. Pôr "Product news from TradeHub" já agora ou só quando houver o que enviar?
 4. Aba E-mails do aluno: separar serviço de marketing (seção 6) agora ou tratar com o Flavio junto com consentimento?
 
 Limites:

@@ -1,6 +1,8 @@
 "use client"
 
+import { useState } from "react"
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "@/components/icons"
+import { AdminButton, AdminModal } from "@/components/admin/ui"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -8,6 +10,7 @@ import { Switch } from "@/components/ui/switch"
 import { PAGE_ICONS, pageIdOf, type CustomPage, type MenuId, type PageIcon } from "@/lib/data/coaches"
 import { uid } from "@/lib/widgets/layout"
 import { cn } from "@/lib/utils"
+import { toast } from "@/lib/toast"
 import { move, useDesign } from "./design-fields"
 import { HIDDEN_INPUT, menuRow, SortHandle, SWITCH_OFF, useSort } from "./menu-sort"
 
@@ -15,6 +18,8 @@ import { HIDDEN_INPUT, menuRow, SortHandle, SWITCH_OFF, useSort } from "./menu-s
 export function PageRow({ id }: { id: `page:${string}` }) {
   const { coach, change, openPage } = useDesign()
   const sort = useSort()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [asking, setAsking] = useState(false)
   const pageId = pageIdOf(id)
   const pages = coach.customPages ?? []
   const page = pages.find((p) => p.id === pageId)
@@ -23,10 +28,18 @@ export function PageRow({ id }: { id: `page:${string}` }) {
   const on = page.on !== false
   const edit = (patch: Partial<CustomPage>, key: string) =>
     change({ content: { customPages: pages.map((p) => (p.id === pageId ? { ...p, ...patch } : p)) } }, key)
+  // Figma 'Menu · 01c Main · Page options': the icon's menu holds Remove page. A cleared name (below) comes back as "New page" (Figma 'Menu · 01d Main · Name cleared').
+  // A page with widgets asks first, in the product's own dialog; an empty page goes at once.
+  const doRemove = () => {
+    change({ content: { customPages: pages.filter((p) => p.id !== pageId), menu: coach.menu.filter((m) => m !== id) } }, `menu-${Date.now()}`)
+    setAsking(false)
+    toast(`${page.name} removed`, { description: "⌘Z brings it back." })
+  }
   const remove = () => {
     const hasLayout = Object.keys(coach.pages?.[id] ?? {}).length > 0
-    if (hasLayout && !confirm(`Remove "${page.name}"? Its widgets are kept only if you add the page again.`)) return
-    change({ content: { customPages: pages.filter((p) => p.id !== pageId), menu: coach.menu.filter((m) => m !== id) } }, `menu-${Date.now()}`)
+    setMenuOpen(false)
+    if (hasLayout) setAsking(true)
+    else doRemove()
   }
   const Icon = PAGE_ICONS[page.icon]
   return (
@@ -34,7 +47,7 @@ export function PageRow({ id }: { id: `page:${string}` }) {
       <SortHandle />
       {/* The icon sits inside the name's field, and its menu holds the page's icon and Remove: the row stays as roomy as the others. */}
       <div className="relative min-w-0 flex-1">
-        <Popover>
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger render={<Button variant="ghost" size="icon-xs" className="absolute top-1/2 left-1 z-10 -translate-y-1/2" aria-label={`Icon and options for ${page.name}`} />}>
             <Icon />
           </PopoverTrigger>
@@ -51,12 +64,12 @@ export function PageRow({ id }: { id: `page:${string}` }) {
             </div>
             <div className="border-t pt-2">
               <Button variant="ghost" size="sm" className="w-full justify-start text-destructive hover:text-destructive" onClick={remove}>
-                <Trash2 /> Remove page
+                Remove page <Trash2 />
               </Button>
             </div>
           </PopoverContent>
         </Popover>
-        <Input className={cn("h-9 min-w-0 pl-9", HIDDEN_INPUT)} value={page.name} disabled={!on} onChange={(e) => edit({ name: e.target.value }, `cp-name-${pageId}`)} aria-label="Page name" />
+        <Input className={cn("h-9 min-w-0 pl-9", HIDDEN_INPUT)} value={page.name} maxLength={24} disabled={!on} onChange={(e) => edit({ name: e.target.value }, `cp-name-${pageId}`)} onBlur={() => !page.name.trim() && edit({ name: "New page" }, `cp-name-${pageId}`)} aria-label="Page name" />
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {on && openPage && (
@@ -83,13 +96,29 @@ export function PageRow({ id }: { id: `page:${string}` }) {
             </Button>
           </>
         )}
+        <AdminModal
+          overlay="plain"
+          size="sm"
+          open={asking}
+          onOpenChange={setAsking}
+          title={`Remove ${page.name}?`}
+          subtitle="Its widgets are kept only if you add the page again."
+          footer={
+            <>
+              <AdminButton hierarchy="secondary" onClick={() => setAsking(false)}>Cancel</AdminButton>
+              <AdminButton hierarchy="danger" onClick={doRemove}>Remove page</AdminButton>
+            </>
+          }
+        >
+          <p className="t-body-m text-a-text-2">The page leaves the student menu right away. ⌘Z brings it back.</p>
+        </AdminModal>
         <Switch size="sm" className={SWITCH_OFF} checked={on} aria-label={`Show ${page.name}`} onCheckedChange={(v) => edit({ on: v }, `cp-on-${pageId}`)} />
       </div>
     </div>
   )
 }
 
-/** The "Add a page" button: a new page at the end of the menu, its name selected. */
+/** The "Add a page" button: a new page at the end of the menu, its name selected (Figma 'Menu · 01b Main · New page'). */
 export function AddPageButton() {
   const { coach, change } = useDesign()
   const addPage = () => {
@@ -105,7 +134,7 @@ export function AddPageButton() {
   }
   return (
     <Button variant="outline" size="sm" className="justify-self-start" onClick={addPage}>
-      <Plus /> Add a page
+      Add a page <Plus />
     </Button>
   )
 }

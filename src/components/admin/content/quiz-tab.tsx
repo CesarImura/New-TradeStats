@@ -11,7 +11,7 @@ import { dropLine } from "@/components/kit/drop-line"
 
 const PASS = [70, 80, 90]
 
-export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Partial<Lesson>) => void }) {
+export function QuizTab({ lesson, onChange, onUpdate }: { lesson: Lesson; onChange: (p: Partial<Lesson>) => void; onUpdate: (change: (l: Lesson) => Partial<Lesson>) => void }) {
   const quiz = lesson.quiz
   const [open, setOpen] = useState<string | null>(quiz?.questions[0]?.id ?? null)
   const [dragQ, setDragQ] = useState<number | null>(null)
@@ -24,19 +24,22 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
       { id: uid("q"), q: "When should you apply it?", options: ["Every trade", "When the setup on the chart matches", "Never on news days"], answer: 1 },
       { id: uid("q"), q: "What's the most common mistake?", options: ["Doing it too late", "Skipping the checklist", "Both"], answer: 2 },
     ]
-    onChange({ quiz: { passMark: 2, gate: false, ai: true, questions } })
+    const before = lesson.quiz
+    onChange({ quiz: { passMark: 2, gate: before?.gate ?? false, ai: true, questions } })
     setOpen(questions[0].id)
+    // Writing over a quiz can be taken back.
+    if (before) toast("AI wrote a new quiz.", { id: "quiz-undo", action: { label: "Undo", onClick: () => onUpdate(() => ({ quiz: before })) } })
   }
   const blank = () => {
     const q = { id: uid("q"), q: "", options: ["", ""], answer: 0 }
-    onChange({ quiz: { passMark: 1, gate: false, questions: [q] } })
+    onChange({ quiz: { passMark: 1, passPct: PASS[0], gate: false, questions: [q] } })
     setOpen(q.id)
   }
 
   if (!quiz) {
     return (
       <EmptyState title="No quiz on this lesson" description="A few questions at the end help students check they got it. You can make passing a condition for the next lesson." className="py-14"
-        actions={<><AdminButton onClick={draft}><Sparkles /> Write with AI</AdminButton><AdminButton hierarchy="secondary" onClick={blank}>Start empty</AdminButton></>} />
+        actions={<><AdminButton onClick={draft}>Write with AI <Sparkles /></AdminButton><AdminButton hierarchy="secondary" onClick={blank}>Start empty</AdminButton></>} />
     )
   }
 
@@ -65,14 +68,35 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
     },
     onDrop: () => dropOnQ(qi),
   })
-  const need = (p: number) => Math.max(1, Math.min(n, Math.ceil((p / 100) * n)))
-  // The pass mark is kept as a count of right answers; the nearest percentage is the one shown as chosen.
-  const chosen = PASS.reduce((best, p) => (Math.abs(p - (quiz.passMark / n) * 100) < Math.abs(best - (quiz.passMark / n) * 100) ? p : best), PASS[0])
+  const need = (p: number, of = n) => Math.max(1, Math.min(of, Math.ceil((p / 100) * of)))
+  // The coach's percentage; a quiz that never had one shows the nearest to its count.
+  const chosen = quiz.passPct ?? PASS.reduce((best, p) => (Math.abs(p - (quiz.passMark / n) * 100) < Math.abs(best - (quiz.passMark / n) * 100) ? p : best), PASS[0])
   const updateQ = (id: string, patch: Partial<Quiz["questions"][number]>) => set({ questions: quiz.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
   const addQuestion = () => {
     const q = { id: uid("q"), q: "", options: ["", ""], answer: 0 }
-    set({ questions: [...quiz.questions, q] })
+    set({ questions: [...quiz.questions, q], passPct: chosen, passMark: need(chosen, n + 1) })
     setOpen(q.id)
+  }
+  const removeQuiz = (message = "Quiz removed.") => {
+    const before = quiz
+    onChange({ quiz: undefined })
+    toast(message, { id: "quiz-undo", action: { label: "Undo", onClick: () => onUpdate(() => ({ quiz: before })) } })
+  }
+  const removeQuestion = (qi: number) => {
+    // The last question takes the quiz with it.
+    if (n === 1) return removeQuiz("Question deleted. The lesson has no quiz now.")
+    const before = quiz
+    const gone = quiz.questions[qi]
+    set({ questions: quiz.questions.filter((x) => x.id !== gone.id), passPct: chosen, passMark: need(chosen, n - 1) })
+    setOpen(null)
+    toast("Question deleted.", {
+      id: "quiz-undo",
+      action: { label: "Undo", onClick: () => onUpdate((l) => {
+        if (!l.quiz) return { quiz: before }
+        const questions = [...l.quiz.questions.slice(0, qi), gone, ...l.quiz.questions.slice(qi)]
+        return { quiz: { ...l.quiz, questions, passPct: before.passPct, passMark: before.passMark } }
+      }) },
+    })
   }
 
   return (
@@ -80,9 +104,9 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <AdminButton hierarchy="secondary" onClick={addQuestion}>
-            <Plus /> Add question
+            Add question <Plus />
           </AdminButton>
-          <span className="flex items-center gap-2"><span className="t-caption text-a-text-3">{n} {n === 1 ? "question" : "questions"}</span><AdminButton hierarchy="ghost" size="sm" iconOnly aria-label="Remove quiz" className="text-a-danger" onClick={() => onChange({ quiz: undefined })}><Trash2 /></AdminButton></span>
+          <span className="flex items-center gap-2"><span className="t-caption text-a-text-3">{n} {n === 1 ? "question" : "questions"}</span><AdminButton hierarchy="ghost" size="sm" iconOnly aria-label="Remove quiz" className="text-a-danger" onClick={() => removeQuiz()}><Trash2 /></AdminButton></span>
         </div>
         {quiz.ai && <div className="flex items-center gap-2 rounded-a-md bg-a-accent-soft px-3 py-2 t-body-m text-a-text-accent"><Sparkles className="size-4" /> Drafted by AI from the transcript. Check the answers before you publish.</div>}
         <SortHint id="quiz-sort-hint" />
@@ -96,7 +120,7 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
                 <input value={q.q} placeholder="Question" aria-label="Question" onChange={(e) => updateQ(q.id, { q: e.target.value })} className="min-w-0 flex-1 bg-transparent t-body-l text-a-text outline-none placeholder:text-a-text-3" />
                 <span className="relative flex h-5 shrink-0 items-center">
                   <span className="t-caption text-a-text-3 transition-opacity duration-200 group-focus-within/q:opacity-0 group-hover/q:opacity-0">{q.options.length} answers</span>
-                  <AdminButton hierarchy="ghost" size="sm" iconOnly aria-label="Delete question" className="absolute top-1/2 right-0 -translate-y-1/2 opacity-0 transition-opacity duration-200 group-focus-within/q:opacity-100 group-hover/q:opacity-100 focus-visible:opacity-100" onClick={() => (set({ questions: quiz.questions.filter((x) => x.id !== q.id), passMark: Math.min(quiz.passMark, Math.max(1, n - 1)) }), setOpen(null))}>
+                  <AdminButton hierarchy="ghost" size="sm" iconOnly aria-label="Delete question" className="absolute top-1/2 right-0 -translate-y-1/2 opacity-0 transition-opacity duration-200 group-focus-within/q:opacity-100 group-hover/q:opacity-100 focus-visible:opacity-100" onClick={() => removeQuestion(qi)}>
                     <Trash2 />
                   </AdminButton>
                 </span>
@@ -119,7 +143,7 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
               ))}
               {q.options.length < 5 && (
                 <AdminButton hierarchy="ghost" size="md" className="w-fit" onClick={() => updateQ(q.id, { options: [...q.options, ""] })}>
-                  <Plus className="size-3.5" /> Add answer
+                  Add answer <Plus className="size-3.5" />
                 </AdminButton>
               )}
             </div>
@@ -156,12 +180,13 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
         </div>
       </div>
 
-      {/* Figma Content 09: the rules panel starts level with the course outline, beside the tabs (tab bar 29px + 16px gap). */}
+      {/* Figma Content 05d (with the "Students need N of M right" line under Pass mark): the rules panel starts level with the course outline, beside the tabs (tab bar 29px + 16px gap). */}
       <Panel className="relative z-10 gap-3.5 xl:-mt-[45px]">
         <h2 className="t-heading-s text-a-text">Quiz rules</h2>
         <div className="grid gap-1.5">
           <span className="t-caption text-a-text">Pass mark</span>
-          <AdminSegmented label="Pass mark" value={String(chosen)} onChange={(v) => set({ passMark: need(Number(v)) })} options={PASS.map((p) => ({ value: String(p), label: `${p}%` }))} />
+          <AdminSegmented label="Pass mark" value={String(chosen)} onChange={(v) => set({ passPct: Number(v), passMark: need(Number(v)) })} options={PASS.map((p) => ({ value: String(p), label: `${p}%` }))} />
+          <span role="status" className="t-caption text-a-text-2">Students need {Math.min(quiz.passMark, n)} of {n} right.</span>
         </div>
         <label className="flex items-center justify-between gap-4">
           <span className="grid max-w-[206px] gap-0.5">
@@ -172,7 +197,7 @@ export function QuizTab({ lesson, onChange }: { lesson: Lesson; onChange: (p: Pa
         </label>
         <span className="h-px bg-a-selected" aria-hidden />
         <AdminButton hierarchy="secondary" className="w-fit" onClick={draft}>
-          <Wand2 /> Write with AI
+          Write with AI <Wand2 />
         </AdminButton>
         <p className="t-caption text-a-text-2">Questions come from the transcript. You review them before they go in.</p>
       </Panel>

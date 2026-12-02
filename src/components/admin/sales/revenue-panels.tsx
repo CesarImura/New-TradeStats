@@ -5,12 +5,11 @@ import { cn } from "@/lib/utils"
 import { AdminButton, EmptyState, Panel, Tag } from "../ui"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table"
 
-/** The next instalments to collect (sample data of the prototype; Figma Sales 01 "Coming up"). */
+/** The next instalments to collect (sample data; Figma Sales 01 "Coming up"). */
 export const UPCOMING = [
   { id: "u1", who: "Marco Bellini", plan: "Gold · 3 of 4", when: "25 Nov", retrying: true, amount: 1500 },
-  { id: "u2", who: "Alex Moreau", plan: "Platinum · 2 of 6", when: "3 Dec", retrying: false, amount: 1600 },
+  { id: "u2", who: "Jonas Pereira", plan: "Platinum · 3 of 4", when: "25 Nov", retrying: false, amount: 2400 },
   { id: "u3", who: "Lena Ito", plan: "Silver · 2 of 4", when: "4 Dec", retrying: false, amount: 600 },
-  { id: "u4", who: "Tom Okafor", plan: "Gold · 2 of 4", when: "5 Dec", retrying: false, amount: 1000 },
   { id: "u5", who: "Mia Sørensen", plan: "Gold · 2 of 4", when: "12 Dec", retrying: false, amount: 1500 },
 ]
 export type Upcoming = (typeof UPCOMING)[number]

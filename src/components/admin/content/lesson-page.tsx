@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from "@/components/icons"
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ExternalLink } from "@/components/icons"
 import { allLessons, type Course, type Lesson } from "@/lib/data/learning"
 import { cn } from "@/lib/utils"
 import { AdminButton, AdminFilter, AdminUnderlineTabs, Panel } from "../ui"
@@ -15,8 +15,10 @@ import { TabPanel } from "@/components/admin/ui"
 
 type Tab = "lesson" | "chapters" | "quiz" | "files"
 /** Content · 05 Lesson, 05c Chapters, 05d Quiz (and Files): one lesson beside the course outline. */
-export function LessonPage({ course, lesson, upload, saved, onChange, onPick, onBack, onSelect, onPreview }: { course: Course; lesson: Lesson; upload?: Upload; saved: boolean; onChange: (p: Partial<Lesson>) => void; onPick: (file: File) => void; onBack: () => void; onSelect: (id: string) => void; onPreview: () => void }) {
+export function LessonPage({ course, lesson, upload, saved, onChange, onUpdate, onPick, onBack, onSelect, onPreview, openThumbnail }: { openThumbnail?: boolean; course: Course; lesson: Lesson; upload?: Upload; saved: boolean; onChange: (p: Partial<Lesson>) => void; onUpdate: (change: (l: Lesson) => Partial<Lesson>) => void; onPick: (file: File) => void; onBack: () => void; onSelect: (id: string) => void; onPreview: () => void }) {
   const [tab, setTab] = useState<Tab>("lesson")
+  // On a phone the outline starts closed (it would push the lesson far down); from lg up it is always open.
+  const [outline, setOutline] = useState(false)
   const [t, setT] = useState(0)
   const lessons = allLessons(course)
   const at = lessons.findIndex((l) => l.id === lesson.id)
@@ -49,14 +51,19 @@ export function LessonPage({ course, lesson, upload, saved, onChange, onPick, on
         />
         </span>
         <AdminButton hierarchy="secondary" onClick={onPreview}>
-          <ExternalLink /> Preview as student
+          Preview as student <ExternalLink />
         </AdminButton>
       </header>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Panel className="gap-1 px-3 py-3.5">
           <div className="flex items-center justify-between px-1.5">
-            <h2 className="t-body-m-medium text-a-text">Course outline</h2>
+            <h2 className="min-w-0 flex-1 t-body-m-medium text-a-text">
+              <button type="button" aria-expanded={outline} aria-controls="lesson-outline" onClick={() => setOutline((o) => !o)} className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-1.5 rounded-a-sm px-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus max-lg:hover:bg-a-hover lg:pointer-events-none">
+                Course outline
+                <ChevronDown aria-hidden className={cn("size-4 text-a-text-3 transition-transform duration-300 motion-reduce:transition-none lg:hidden", !outline && "-rotate-90")} />
+              </button>
+            </h2>
             <span className="flex gap-1">
               <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Previous lesson" disabled={at <= 0} onClick={() => onSelect(lessons[at - 1].id)}>
                 <ChevronLeft />
@@ -66,7 +73,7 @@ export function LessonPage({ course, lesson, upload, saved, onChange, onPick, on
               </AdminButton>
             </span>
           </div>
-          <nav aria-label="Course outline" className="flex flex-col gap-1">
+          <nav id="lesson-outline" aria-label="Course outline" className={cn("flex-col gap-1 lg:flex", outline ? "flex" : "max-lg:hidden")}>
             {course.modules.map((m, mi) => (
               <div key={m.id} className="flex flex-col gap-1">
                 <span className="px-2.5 pt-2.5 pb-1 t-micro text-a-text-3">
@@ -100,10 +107,10 @@ export function LessonPage({ course, lesson, upload, saved, onChange, onPick, on
             ]}
           />
           <TabPanel value={tab} order={["lesson", "chapters", "quiz", "files"]}>
-          {tab === "lesson" && <LessonTab course={course} lesson={lesson} upload={upload} t={t} onChange={onChange} onPick={onPick} next={lessons[at + 1] ? { title: lessons[at + 1].title, onPlay: () => onSelect(lessons[at + 1].id) } : undefined} />}
-          {tab === "chapters" && <ChaptersTab course={course} lesson={lesson} t={t} setT={setT} onChange={onChange} />}
-          {tab === "quiz" && <QuizTab lesson={lesson} onChange={onChange} />}
-          {tab === "files" && <FilesTab lesson={lesson} onChange={onChange} />}
+          {tab === "lesson" && <LessonTab course={course} lesson={lesson} upload={upload} t={t} openThumbnail={openThumbnail} onChange={onChange} onPick={onPick} next={lessons[at + 1] ? { title: lessons[at + 1].title, onPlay: () => onSelect(lessons[at + 1].id) } : undefined} />}
+          {tab === "chapters" && <ChaptersTab course={course} lesson={lesson} t={t} setT={setT} onChange={onChange} onUpdate={onUpdate} />}
+          {tab === "quiz" && <QuizTab lesson={lesson} onChange={onChange} onUpdate={onUpdate} />}
+          {tab === "files" && <FilesTab lesson={lesson} onChange={onChange} onUpdate={onUpdate} />}
           </TabPanel>
         </div>
       </div>

@@ -9,23 +9,17 @@ import { useCommunityData } from "../kit"
 import { AdminButton, AdminDrawer, AdminField, adminControl } from "../ui"
 import { useWizardCommunity } from "../setup-checklist"
 import { account } from "@/lib/data/communities"
+import { LEGAL_TEMPLATE as TEMPLATE, exampleImprint, legalToday, type LegalImprint as Imprint } from "@/components/public/account-pages"
 import { SettingsPage, DataCard } from "./settings-parts"
 
 // ---------- ADM-48 · Legal pages (Getting started · Add your legal pages, Figma 1049:2788 to 1049:4189)
 
 type LegalId = "imprint" | "privacy" | "terms" | "risk"
-type Imprint = { name: string; address: string; email: string; vat?: string }
 const NO_IMPRINT: Imprint = { name: "", address: "", email: "" }
 const NO_TEXTS: Record<string, string> = {}
 const NO_DATES: Record<string, string> = {}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-/** Our starting texts, filled in with the platform's name. The coach stays responsible for them. */
-const TEMPLATE: Record<Exclude<LegalId, "imprint">, (name: string) => string> = {
-  privacy: (n) => `${n} runs this platform. We collect your name, e-mail and payment details only to give you access to your courses and to bill you. We never sell your data. You can ask us to delete it at any time.`,
-  terms: (n) => `These terms apply to every membership of ${n}. Your membership renews each period until you cancel. You can cancel at any time in your account; your access stays until the end of the period you paid for. Courses and materials are for your own use only.`,
-  risk: (n) => `Trading futures, forex and CFDs carries a high level of risk. ${n} offers education only, not investment advice. Past results do not guarantee future results.`,
-}
 const LEGAL_PAGES: { id: LegalId; name: string; subtitle: string }[] = [
   { id: "imprint", name: "Imprint", subtitle: "Who runs this platform. Required by law in Germany." },
   { id: "privacy", name: "Privacy policy", subtitle: "Our template, filled in with your details" },
@@ -47,11 +41,12 @@ export function Legal() {
   const all = LEGAL_PAGES.every((l) => isSet(l.id))
   const nextOpen = LEGAL_PAGES.find((l) => !isSet(l.id))?.id
   const source = (id: LegalId) => (!isSet(id) ? "Not set up" : id === "imprint" ? "Your text" : texts[id] !== undefined && texts[id] !== TEMPLATE[id](coach.name) && fresh ? "Our template · edited" : "Our template")
-  const updated = (id: LegalId) => (!isSet(id) ? "—" : dates[id] ?? (fresh ? "Today" : "2 Oct"))
+  // The saved date is written out for the public page; here today's save reads "Today".
+  const updated = (id: LegalId) => (!isSet(id) ? "—" : dates[id] === legalToday() ? "Today" : (dates[id] ?? (fresh ? "Today" : "1 Oct")))
 
   // Saving one page leads to the next one not set up yet (imprint, then the three templates).
   const saved = (id: LegalId) => {
-    setDates((d) => ({ ...d, [id]: "Today" }))
+    setDates((d) => ({ ...d, [id]: legalToday() }))
     const next = LEGAL_PAGES.find((l) => l.id !== id && !isSet(l.id))?.id
     setSel(fresh && next ? next : null)
   }
@@ -100,7 +95,7 @@ export function Legal() {
       <LegalDrawer
         page={LEGAL_PAGES.find((l) => l.id === sel) ?? null}
         first={!!sel && !isSet(sel)}
-        imprint={!fresh && !imprint.name ? { name: `${coach.org}`, address: "", email: "" } : imprint}
+        imprint={!fresh && !imprint.name ? exampleImprint(coach, account()?.email) : imprint}
         legalName={payouts.name}
         text={sel && sel !== "imprint" ? texts[sel] ?? TEMPLATE[sel](coach.name) : ""}
         onClose={() => setSel(null)}
@@ -184,3 +179,5 @@ export function LegalDrawer({ page, first, imprint, legalName, text, onClose, on
   )
 }
 
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Settings · 05b Legal pages · Imprint

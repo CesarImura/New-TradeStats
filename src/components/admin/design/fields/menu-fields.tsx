@@ -6,7 +6,7 @@ import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { isPageId, type ModuleId } from "@/lib/data/coaches"
+import { DEFAULT_WORDING, isPageId, type ModuleId } from "@/lib/data/coaches"
 import { themeVars } from "@/lib/theme/css"
 import { pictureFrom } from "@/lib/images"
 import { BACKDROPS, NAV_MIN_DIM } from "@/lib/theme/backdrops"
@@ -222,7 +222,7 @@ export function NavImageField() {
           <>
             <SliderField label="Image covered by" value={Math.max(NAV_MIN_DIM, theme.nav.imageDim ?? 80)} min={NAV_MIN_DIM} max={95} unit="%" onChange={(imageDim) => set({ imageDim }, "nav-image-dim")} />
             <button type="button" onClick={() => set({ image: undefined, imageDim: undefined }, "nav-image")} className="flex h-7 w-fit items-center gap-1.5 t-caption text-muted-foreground hover:text-foreground">
-              <X className="size-3.5" /> No image
+              No image <X className="size-3.5" />
             </button>
           </>
         )}
@@ -267,7 +267,7 @@ export function MenuRow({ id }: { id: string }) {
     return (
       <div data-field="menu-home" className={cn(menuRow(), "gap-2.5 py-1.5 pr-1.5")}>
         <FixedFirst />
-        <Input className="h-9 min-w-0 flex-1" value={coach.wording.home} onChange={(e) => change({ content: { wording: { home: e.target.value } } }, "w-home")} aria-label="Name for Home" />
+        <Input className="h-9 min-w-0 flex-1" value={coach.wording.home} maxLength={24} onChange={(e) => change({ content: { wording: { home: e.target.value } } }, "w-home")} onBlur={() => !coach.wording.home.trim() && change({ content: { wording: { home: DEFAULT_WORDING.home } } }, "w-home")} aria-label="Name for Home" />
         {edit("home", "Home")}
       </div>
     )
@@ -281,6 +281,8 @@ export function MenuRow({ id }: { id: string }) {
       <Input
         className={cn("h-9 min-w-0 flex-1", HIDDEN_INPUT)}
         value={coach.wording[m]}
+        maxLength={24}
+        onBlur={() => !coach.wording[m].trim() && change({ content: { wording: { [m]: DEFAULT_WORDING[m] } } }, `w-${m}`)}
         disabled={!coach.modules[m]}
         onChange={(e) => change({ content: { wording: { [m]: e.target.value } } }, `w-${m}`)}
         aria-label={`Name for ${MODULE_NAMES[m]}`}

@@ -22,7 +22,7 @@ export function PublishTag({ status, className }: { status: PublishStatus; class
 }
 
 /**
- * Admin / Editor Top bar (Figma 14/11, 16/11): no fill, 56 high, 28 on the left and 24 on the right. The Traderhub mark first, centred over
+ * Admin / Editor Top bar (Figma 14/11, 16/11): no fill, 56 high, 28 on the left and 24 on the right. The TradeHub mark first, centred over
  * the rail's icons, then the way back in secondary grey (no screen name beside it any more); what you are looking at in the middle
  * (`center`), the status, history (undo, redo, more: 2 apart) and the Preview and Publish buttons on the right. One bar for the Design
  * workspace and the all-pages overview.

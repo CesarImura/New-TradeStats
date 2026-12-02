@@ -54,7 +54,7 @@ export function SalesAdmin() {
 
   const salesPage = (
     <AdminButton nativeButton={false} render={<a href={`/site/${coach.slug}`} target="_blank" rel="noreferrer" />} hierarchy="secondary">
-      <ExternalLink /> Sales page
+      Sales page <ExternalLink />
     </AdminButton>
   )
   const actions =
@@ -62,7 +62,7 @@ export function SalesAdmin() {
       <>
         {salesPage}
         <AdminButton hierarchy={noTiers ? "secondary" : "primary"} onClick={() => (setTab("tiers"), setNewTier((n) => n + 1))}>
-          <Plus /> New tier
+          New tier <Plus />
         </AdminButton>
       </>
     ) : tab === "offers" ? (
@@ -107,7 +107,7 @@ function Affiliates() {
   const { base } = useCoach()
   return (
     <Panel className="max-w-xl">
-      <PanelHeader title="Affiliates moved to Partners" description="The affiliate program, partner deals and partner earnings are all in Partners." />
+      <PanelHeader title="Affiliates moved to Partners" description="The affiliate programme, partner deals and partner earnings are all in Partners." />
       <div>
         <AdminButton nativeButton={false} render={<Link href={`${base}/partners`} />} hierarchy="secondary">
           Open Partners

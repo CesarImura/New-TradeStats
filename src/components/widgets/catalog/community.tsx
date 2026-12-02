@@ -7,9 +7,13 @@ import { useStudentTier } from "@/components/courses/shared"
 import { ArrowUpRight, Check, Eye, Heart, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Pin } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
-import { ANNOUNCEMENT, DISCORD } from "@/lib/data/sample"
+import { NO_ANNOUNCEMENTS, type Announcement as Post } from "@/components/admin/community/community-parts"
+import { DEFAULT_SPACES, type Space } from "@/lib/data/community"
+import { DISCORD } from "@/lib/data/sample"
 import { ANNOUNCEMENTS } from "@/lib/data/people"
+import { useStored } from "@/lib/prototype-store"
 import { cn } from "@/lib/utils"
+import { NOW } from "@/lib/clock"
 import { Chip, GREY, Label, Num, WCard, useFigureFont } from "../parts/anatomy"
 import { Axis, HatchBar, Legend, Rule, TickBar } from "../parts/visuals"
 import { useMore } from "../parts/frame"
@@ -29,18 +33,30 @@ const useAudience = () => {
 
 // ---------- Announcement
 
-/** Who has read the latest announcement so far (sample). */
-const READ = 34
-const READERS = ["JP", "SK", "MS", "TB"]
-const WHEN = "2 h ago"
+/** Likes and replies per post (sample); a post written in the prototype starts at zero. */
+const POST_STATS: Record<string, { likes: number; replies: number }> = { n1: { likes: 42, replies: 9 }, n2: { likes: 18, replies: 3 }, n3: { likes: 27, replies: 6 } }
+const statsOf = (id: string) => POST_STATS[id] ?? { likes: 0, replies: 0 }
 
-/** Reactions as small mono figures: hearts, replies, reads. */
-function Reactions({ read = true, className }: { read?: boolean; className?: string }) {
+/** The announcements this student can see, newest first: the stored list the admin writes, with the same rules as the Community page. */
+const usePosts = () => {
+  const { coach } = useCoach()
+  const tier = useStudentTier()
+  const [list] = useCommunityData<Post[]>(coach.slug, "announcements", ANNOUNCEMENTS, NO_ANNOUNCEMENTS)
+  const spaces = useStored<Space[]>(`${coach.slug}:spaces`, DEFAULT_SPACES)
+  const open = spaces.filter((s) => !s.audience || s.audience === tier).map((s) => s.id)
+  return list.filter((a) => !a.scheduled && (!a.tiers?.length || a.tiers.includes(tier)) && (!a.space || open.includes(a.space)))
+}
+
+const READERS = ["JP", "SK", "MS", "TB"]
+
+/** Reactions as small mono figures: hearts, replies, reads (no reads figure without `reads`). */
+function Reactions({ post, reads, className }: { post: Post; reads?: number; className?: string }) {
   const font = useFigureFont()
+  const st = statsOf(post.id)
   const items = [
-    { icon: Heart, n: ANNOUNCEMENT.reactions, label: "" },
-    { icon: MessageCircle, n: ANNOUNCEMENT.comments, label: "replies" },
-    ...(read ? [{ icon: Eye, n: READ, label: "read" }] : []),
+    { icon: Heart, n: st.likes, label: "" },
+    { icon: MessageCircle, n: st.replies, label: "replies" },
+    ...(reads !== undefined ? [{ icon: Eye, n: reads, label: "read" }] : []),
   ]
   return (
     <div className={cn("flex min-w-0 items-center gap-3.5 text-[0.6875rem] leading-4 tabular-nums", className)} style={{ fontFamily: font }}>
@@ -57,7 +73,7 @@ function Reactions({ read = true, className }: { read?: boolean; className?: str
 
 // A 24px target or more from an invisible ::after around the word: the word and the layout stay as they were.
 const ReadLink = () => (
-  <a href="#" className={cn("relative shrink-0 text-[0.8125rem] font-medium after:absolute after:-inset-x-1.5 after:-inset-y-1 after:content-['']", FX.text, FX.focus)} style={{ color: ACCENT_TEXT }}>
+  <a href="#" onClick={(e) => (e.preventDefault(), toast("Opening the post"))} className={cn("relative shrink-0 text-[0.8125rem] font-medium after:absolute after:-inset-x-1.5 after:-inset-y-1 after:content-['']", FX.text, FX.focus)} style={{ color: ACCENT_TEXT }}>
     Read
   </a>
 )
@@ -73,14 +89,17 @@ export function Announcement({ variant = "plain" }: WidgetProps) {
   const more = useMore("standard")
   const detailed = useMore("detailed")
   const font = useFigureFont()
-  if (empty) return <WidgetEmpty icon={Megaphone} title="No announcements yet" text={`News from ${coach.coachName} will show here.`} />
+  const post = usePosts()[0]
+  if (empty || !post) return <WidgetEmpty icon={Megaphone} title="No announcements yet" text={`News from ${coach.coachName} will show here.`} />
 
-  const meta = `${coach.coachName} · ${WHEN} · ${READ} read`
-  const chip = ANNOUNCEMENT.pinned ? <Chip tone="neutral">Pinned</Chip> : <Chip>New</Chip>
+  const reads = Math.min(post.reads, audience)
+  const stats = statsOf(post.id)
+  const meta = `${coach.coachName} · ${post.when} · ${reads} read`
+  const chip = post.pinned ? <Chip tone="neutral">Pinned</Chip> : <Chip>New</Chip>
 
   if (variant === "line") {
     return (
-      <WCard row icon={Megaphone} title={ANNOUNCEMENT.title} meta={detailed ? `${meta} · ${ANNOUNCEMENT.body}` : more ? meta : undefined} chip={<Chip>New</Chip>}>
+      <WCard row icon={Megaphone} title={post.title} meta={detailed ? `${meta} · ${post.body}` : more ? meta : undefined} chip={<Chip>New</Chip>}>
         <ReadLink />
       </WCard>
     )
@@ -90,27 +109,27 @@ export function Announcement({ variant = "plain" }: WidgetProps) {
     return (
       <MediaCard
         image={<Artwork />}
-        kicker={`${ANNOUNCEMENT.pinned ? "Pinned · " : ""}${coach.coachName} · ${WHEN}`}
-        title={ANNOUNCEMENT.title}
-        sub={more ? ANNOUNCEMENT.body : undefined}
+        kicker={`${post.pinned ? "Pinned · " : ""}${coach.coachName} · ${post.when}`}
+        title={post.title}
+        sub={more ? post.body : undefined}
         footer={
           <>
             {more && (
               <span className="flex min-w-0 items-center gap-3 text-[0.6875rem] leading-4 tabular-nums" style={{ color: MEDIA_FG2, fontFamily: font }}>
                 <span className="flex items-center gap-1">
-                  <Heart className="size-3.5" /> {ANNOUNCEMENT.reactions}
+                  <Heart className="size-3.5" /> {stats.likes}
                 </span>
                 <span className="flex items-center gap-1">
-                  <MessageCircle className="size-3.5" /> {ANNOUNCEMENT.comments}
+                  <MessageCircle className="size-3.5" /> {stats.replies}
                 </span>
                 {detailed && (
                   <span className="flex items-center gap-1">
-                    <Eye className="size-3.5" /> {READ} of {audience}
+                    <Eye className="size-3.5" /> {reads} of {audience}
                   </span>
                 )}
               </span>
             )}
-            <a href="#" className={cn("ml-auto shrink-0 text-[0.8125rem] font-medium", FX.text, FX.focus)} style={{ color: MEDIA_FG }}>
+            <a href="#" onClick={(e) => (e.preventDefault(), toast("Opening the post"))} className={cn("ml-auto shrink-0 text-[0.8125rem] font-medium", FX.text, FX.focus)} style={{ color: MEDIA_FG }}>
               Read post
             </a>
           </>
@@ -126,23 +145,23 @@ export function Announcement({ variant = "plain" }: WidgetProps) {
           <Avatar initials={initials(coach.coachName)} size={28} />
           <div className="grid min-w-0 flex-1">
             <span className={cn(TYPE.title, "truncate")}>{coach.coachName}</span>
-            <span className={cn(TYPE.small, "truncate")}>Coach · {WHEN}</span>
+            <span className={cn(TYPE.small, "truncate")}>Coach · {post.when}</span>
           </div>
-          {ANNOUNCEMENT.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" />}
+          {post.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" />}
         </div>
         <div className="grid min-w-0 gap-0.5">
-          <span className={cn(TYPE.title, "line-clamp-2")}>{ANNOUNCEMENT.title}</span>
+          <span className={cn(TYPE.title, "line-clamp-2")}>{post.title}</span>
           <Drop level={2}>
-            {more && <FitText lines={detailed ? 4 : 2} className={cn(TYPE.body, "text-muted-foreground")}>{ANNOUNCEMENT.body}</FitText>}
+            {more && <FitText lines={detailed ? 4 : 2} className={cn(TYPE.body, "text-muted-foreground")}>{post.body}</FitText>}
           </Drop>
         </div>
         <div className="mt-auto flex min-w-0 items-center gap-3">
-          <Reactions read={false} />
+          <Reactions post={post} />
           <Drop level={3}>
-            {more && (
+            {more && reads > 3 && (
               <span className="ml-auto hidden min-w-0 items-center gap-1.5 @[18rem]:flex">
                 <AvatarStack initials={READERS.slice(0, 3)} />
-                <span className={cn(TYPE.small, "truncate")}>+{READ - 3} read</span>
+                <span className={cn(TYPE.small, "truncate")}>+{reads - 3} read</span>
               </span>
             )}
           </Drop>
@@ -158,22 +177,22 @@ export function Announcement({ variant = "plain" }: WidgetProps) {
 
   return (
     <WCard icon={Megaphone} title="Latest announcement" meta={meta} chip={chip}>
-      <h3 className={cn(TYPE.value, "line-clamp-2 text-balance")}>{ANNOUNCEMENT.title}</h3>
-      {more && <FitText lines={detailed ? 3 : 2} className={cn(TYPE.body, "text-muted-foreground")}>{ANNOUNCEMENT.body}</FitText>}
+      <h3 className={cn(TYPE.value, "line-clamp-2 text-balance")}>{post.title}</h3>
+      {more && <FitText lines={detailed ? 3 : 2} className={cn(TYPE.body, "text-muted-foreground")}>{post.body}</FitText>}
       {detailed && (
         <div className="grid gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <Label>
-              Read by {READ} of {audience} {coach.wording.students.toLowerCase()}
+              Read by {reads} of {audience} {coach.wording.students.toLowerCase()}
             </Label>
-            <Label>{Math.round((READ / audience) * 100)}%</Label>
+            <Label>{Math.round((reads / Math.max(1, audience)) * 100)}%</Label>
           </div>
-          <TickBar value={READ} max={audience} segments={40} height={8} />
+          <TickBar value={reads} max={Math.max(1, audience)} segments={40} height={8} />
         </div>
       )}
       {more && (
         <div className="mt-auto flex items-center justify-between gap-3">
-          <Reactions read={!detailed} />
+          <Reactions post={post} reads={detailed ? undefined : reads} />
           <ReadLink />
         </div>
       )}
@@ -182,9 +201,6 @@ export function Announcement({ variant = "plain" }: WidgetProps) {
 }
 
 // ---------- Community feed
-
-/** Likes and replies per post (sample). */
-const POST_STATS: Record<string, { likes: number; replies: number }> = { n1: { likes: 42, replies: 9 }, n2: { likes: 18, replies: 3 }, n3: { likes: 27, replies: 6 } }
 
 /**
  * Community feed: the coach's own feed (posts and announcements), separate
@@ -197,9 +213,9 @@ export function CommunityFeed({ variant = "list" }: WidgetProps) {
   const more = useMore("standard")
   const detailed = useMore("detailed")
   const font = useFigureFont()
-  if (empty) return <WidgetEmpty icon={MessagesSquare} title="No posts yet" text={`${coach.coachName}'s posts and announcements will show here.`} />
-  const posts = [...ANNOUNCEMENTS].sort((a, b) => Number(b.pinned) - Number(a.pinned))
-  const fresh = 2
+  const posts = usePosts().sort((a, b) => Number(b.pinned) - Number(a.pinned))
+  if (empty || posts.length === 0) return <WidgetEmpty icon={MessagesSquare} title="No posts yet" text={`${coach.coachName}'s posts and announcements will show here.`} />
+  const fresh = Math.min(2, posts.length)
   const chip = <Chip>{fresh} new</Chip>
 
   if (variant === "line") {
@@ -211,10 +227,10 @@ export function CommunityFeed({ variant = "list" }: WidgetProps) {
   }
 
   return (
-    <WCard icon={MessagesSquare} title={coach.wording.community} meta={`${coach.coachName}'s posts · ${posts.length} this week`} chip={chip}>
+    <WCard icon={MessagesSquare} title={coach.wording.community} meta={`${coach.coachName}'s posts · ${posts.length} in total`} chip={chip}>
       <div className={cn("flex min-h-0 flex-1 flex-col flex-wrap content-start overflow-hidden *:w-full", GROW_ROWS)}>
         {posts.map((p, i) => {
-          const st = POST_STATS[p.id] ?? { likes: 0, replies: 0 }
+          const st = statsOf(p.id)
           return (
             <div key={p.id} className="grid min-w-0 gap-0.5 border-[color:color-mix(in_oklab,var(--foreground)_7%,transparent)] py-2 first:pt-0">
               <div className="flex min-w-0 items-center gap-1.5">
@@ -301,7 +317,7 @@ export function Discord({ variant = "online", props }: WidgetProps) {
   const members = `${DISCORD.members.toLocaleString("en")} members`
   const newChip = empty ? undefined : <Chip>{UNREAD} new</Chip>
   const join = (
-    <Button size="sm" className="shrink-0">
+    <Button size="sm" className="shrink-0" onClick={() => toast("You joined the community")}>
       Join
     </Button>
   )
@@ -333,8 +349,8 @@ export function Discord({ variant = "online", props }: WidgetProps) {
   if (variant === "heatmap") {
     const max = Math.max(...WEEK_ACTIVITY.flat(), 1)
     const total = WEEK_ACTIVITY.flat().reduce((a, b) => a + b, 0)
-    // The current hour: Monday, the last hour of the sample day.
-    const now: [number, number] = [0, HOURS.length - 1]
+    // The current hour on the demo clock: Wednesday, 10:00.
+    const now: [number, number] = [(NOW.getDay() + 6) % 7, NOW.getHours()]
     return (
       <WCard icon={MessageSquareText} title="Discord activity" meta={empty ? "Be the first one in" : `${coach.name} · last 7 days · your time zone`} chip={newChip} bodyClassName={SPLIT}>
         <Drop level={2}>
@@ -371,7 +387,7 @@ export function Discord({ variant = "online", props }: WidgetProps) {
         <Drop level={3}>
           {detailed && <p className={cn(TYPE.body, "line-clamp-2 text-muted-foreground")}>{text}</p>}
         </Drop>
-        <Button size="sm" className="mt-auto w-fit">
+        <Button size="sm" className="mt-auto w-fit" onClick={() => toast.success("Opening Discord")}>
           Open Discord <ArrowUpRight />
         </Button>
       </WCard>
@@ -436,7 +452,7 @@ function DiscordJoin() {
           <span className="flex items-center gap-1.5 text-[0.6875rem] leading-4">
             <Check className="size-3.5" style={{ color: ACCENT_TEXT }} /> Linked. You have the {role} role.
           </span>
-          <Button size="sm" variant="outline" className="w-fit">
+          <Button size="sm" variant="outline" className="w-fit" onClick={() => toast.success("Opening Discord")}>
             Open Discord <ArrowUpRight />
           </Button>
         </div>

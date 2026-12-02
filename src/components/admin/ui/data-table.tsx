@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
  */
 export function AdminTable({ children, footer, minWidth = 1100, className, scrollLabel }: { children: React.ReactNode; footer?: React.ReactNode; minWidth?: number; className?: string; /** For a table with nothing to focus in it: lets the keyboard reach it to scroll sideways, and names it. */ scrollLabel?: string }) {
   return (
-    <div data-slot="admin-table" className={cn("overflow-hidden rounded-a-lg border border-a-border bg-a-panel", className)}>
+    <div data-slot="admin-table" className={cn("min-h-fit overflow-hidden rounded-a-lg border border-a-border bg-a-panel", className)}>
       <div className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-a-border-focus" {...(scrollLabel ? { tabIndex: 0, role: "region", "aria-label": scrollLabel } : {})}>
         <table className="w-full table-fixed border-collapse text-left" style={{ minWidth }}>
           {children}
@@ -36,9 +36,22 @@ export function AdminTh({ children, width, align = "start", className }: { child
   )
 }
 
-/** Admin / Table row: hairline above, hover fill, `selected` for the chosen state. Pass `onClick` to make the whole row a target. */
-export function AdminTr({ selected, className, ...props }: React.ComponentProps<"tr"> & { selected?: boolean }) {
-  return <tr data-state={selected ? "selected" : undefined} className={cn("group/row border-t border-a-border transition-colors duration-300 hover:bg-a-hover data-[state=selected]:bg-a-selected", props.onClick && "cursor-pointer", className)} {...props} />
+/** A clickable row takes the keyboard itself unless its name (one of the first two cells) is already a link or a button. */
+const rowFocus = (row: HTMLTableRowElement | null) => {
+  if (row && !row.querySelector(":scope > td:nth-child(-n+2) :is(a[href], button:not([role=checkbox]))")) row.tabIndex = 0
+}
+
+/** Admin / Table row: hairline above, hover fill, `selected` for the chosen state. Pass `onClick` to make the whole row a target (Enter and Space press it too). */
+export function AdminTr({ selected, className, onKeyDown, ...props }: React.ComponentProps<"tr"> & { selected?: boolean }) {
+  const press = props.onClick
+    ? (e: React.KeyboardEvent<HTMLTableRowElement>) => {
+        onKeyDown?.(e)
+        if (e.defaultPrevented || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+        e.preventDefault()
+        e.currentTarget.click()
+      }
+    : onKeyDown
+  return <tr ref={props.onClick ? rowFocus : undefined} onKeyDown={press} data-state={selected ? "selected" : undefined} className={cn("group/row border-t border-a-border transition-colors duration-300 hover:bg-a-hover data-[state=selected]:bg-a-selected", props.onClick && "cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-a-border-focus", className)} {...props} />
 }
 
 /** Admin / Table cell: 12px above and below, 16px to the next cell, aligned to the start or the end (numbers, dates). */

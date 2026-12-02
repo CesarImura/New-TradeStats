@@ -79,7 +79,7 @@ export default function About() {
         <AdminButton type="button" hierarchy="text" className="w-fit pl-0 [&_svg]:transition-transform [&_svg]:duration-200 hover:[&_svg]:-translate-x-0.5" onClick={() => (save(), go("/signup/create", -1))}>
           <ArrowLeft /> Back
         </AdminButton>
-        <SignupTitle title="Tell us about your coaching." text="Help us tailor TraderHub for you. All optional." />
+        <SignupTitle title="Tell us about your coaching." text="These answers shape your setup. All optional." />
         <div className="flex flex-col gap-6">
           {question(
             "How many members do you have today?",

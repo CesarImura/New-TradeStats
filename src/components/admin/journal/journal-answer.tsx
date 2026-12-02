@@ -93,7 +93,7 @@ export function AnswerPage({ trade: t, student: s, aiDraft, readOnly, onBack, on
         <p className="t-body-m text-a-text-2">{tierFor(coach, s.tier).name} · asked {ask?.when ?? "recently"} · 48 trades journaled</p>
       </div>
       {!recording && (
-        <AdminButton hierarchy="secondary" nativeButton={false} render={<a href={`${base}/students`} />}><ExternalLink /> Open profile</AdminButton>
+        <AdminButton hierarchy="secondary" nativeButton={false} render={<a href={`${base}/students`} />}>Open profile <ExternalLink /></AdminButton>
       )}
       <AdminButton hierarchy="text" onClick={onSkip} disabled={!hasNext}>Skip</AdminButton>
       <AdminButton hierarchy="secondary" onClick={onNext} disabled={!hasNext}>Next request <ArrowRight /></AdminButton>
@@ -117,8 +117,8 @@ export function AnswerPage({ trade: t, student: s, aiDraft, readOnly, onBack, on
           <div className="flex flex-wrap items-center gap-2">
             <AdminButton hierarchy="ghost" onClick={cancelRecording}>Cancel recording</AdminButton>
             <span className="min-w-px flex-1" />
-            <AdminButton hierarchy="secondary" onClick={() => setPaused((p) => !p)}><Pause /> {paused ? "Resume" : "Pause"}</AdminButton>
-            <AdminButton onClick={stopRecording}><Square /> Stop and review</AdminButton>
+            <AdminButton hierarchy="secondary" onClick={() => setPaused((p) => !p)}>{paused ? "Resume" : "Pause"} <Pause /></AdminButton>
+            <AdminButton onClick={stopRecording}>Stop and review <Square /></AdminButton>
           </div>
         </Panel>
         <AdminModal open={confirmDiscard} onOpenChange={setConfirmDiscard} title="Discard this recording?" className="sm:max-w-[440px]"
@@ -221,7 +221,7 @@ export function AnswerPage({ trade: t, student: s, aiDraft, readOnly, onBack, on
                   {addingRule ? (
                     <input autoFocus placeholder="e.g. Wait for the range to close" aria-label="New rule to remind" onBlur={(e) => (e.target.value.trim() && setRules((x) => [...x, e.target.value.trim()]), setAddingRule(false))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-6 w-56 rounded-a-xs border border-a-border bg-a-field px-2 t-caption text-a-text outline-none focus-visible:border-a-border-focus" />
                   ) : (
-                    <button type="button" onClick={() => setAddingRule(true)} className="flex items-center gap-1 t-caption text-a-text-2 outline-none hover:text-a-text focus-visible:text-a-text"><Plus className="size-3" /> Tag</button>
+                    <button type="button" onClick={() => setAddingRule(true)} className="flex items-center gap-1 t-caption text-a-text-2 outline-none hover:text-a-text focus-visible:text-a-text">Tag <Plus className="size-3" /></button>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 border-t border-a-border-subtle pt-4">

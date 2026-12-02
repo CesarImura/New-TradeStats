@@ -11,7 +11,7 @@ import { DataCard, SettingsPage } from "./settings-parts"
 
 /**
  * Settings › Your business › Notifications, in four blocks (Figma Settings · 04 Notifications):
- * Always on (read-only), Activity (bell and e-mail per alert), Daily summary, News from Traderhub.
+ * Always on (read-only), Activity (bell and e-mail per alert), Daily summary, News from TradeHub.
  * Saved as you type, like every other page here. The bell panel reads the same data (lib/data/admin-notifications).
  */
 export function Notifications() {
@@ -90,12 +90,12 @@ export function Notifications() {
       <Panel>
         <PanelHeader
           className="flex-nowrap gap-x-6"
-          title="News from Traderhub"
+          title="News from TradeHub"
           description="Tips and new features, now and then. Off until you turn it on, and every e-mail has a link to stop it."
           actions={
             <>
               {prefs.news && <Tag tone="success" className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">On</Tag>}
-              <Switch checked={prefs.news} onCheckedChange={(v) => setPrefs((p) => ({ ...normalizePrefs(p), news: v }))} aria-label="News from Traderhub by e-mail" />
+              <Switch checked={prefs.news} onCheckedChange={(v) => setPrefs((p) => ({ ...normalizePrefs(p), news: v }))} aria-label="News from TradeHub by e-mail" />
             </>
           }
         />

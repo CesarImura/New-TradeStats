@@ -11,7 +11,7 @@ export function Table({ className, bare, scrollLabel, ...props }: React.Componen
       <table className={cn("w-full border-collapse text-left", className)} {...props} />
     </div>
   )
-  return bare ? t : <div data-slot="admin-table" className="overflow-hidden rounded-a-lg border border-a-border bg-a-panel">{t}</div>
+  return bare ? t : <div data-slot="admin-table" className="min-h-fit overflow-hidden rounded-a-lg border border-a-border bg-a-panel">{t}</div>
 }
 
 export function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {

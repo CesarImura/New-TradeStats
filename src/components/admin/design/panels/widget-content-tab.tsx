@@ -115,7 +115,7 @@ export function ContentTab({ w, pinned, onChange, part, phone }: { w: WidgetInst
           ) : (
             // Its own text, button or picture, one click away, under the widget's own fields.
             <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => setAdding(true)}>
-              <Plus /> Add text, button or picture
+              Add text, button or picture <Plus />
             </Button>
           )}
             </div>
@@ -151,10 +151,10 @@ export function Visibility({ w, onChange, groups, setShow, select, phone }: { w:
           <Row label="Order on phones" hint={phone.custom ? `Number ${phone.index + 1} of ${phone.total}, set for phones` : `Number ${phone.index + 1} of ${phone.total}, same as the desktop`} own={phone.custom} onReset={phone.onReset} from="desktop order">
             <div className="flex gap-2">
               <Button variant="outline" size="sm" className="flex-1" disabled={phone.index === 0} onClick={() => phone.onMove(-1)}>
-                <ArrowUp /> Earlier
+                Earlier <ArrowUp />
               </Button>
               <Button variant="outline" size="sm" className="flex-1" disabled={phone.index === phone.total - 1} onClick={() => phone.onMove(1)}>
-                <ArrowDown /> Later
+                Later <ArrowDown />
               </Button>
             </div>
           </Row>

@@ -11,6 +11,7 @@ import { Callout } from "@/components/admin/ui"
 import { Field, Segmented, SliderField } from "./controls"
 import { SelectionCard } from "./choice-cards"
 import { card } from "../states"
+import { UPLOAD_FAILED, simulatedUploadFail } from "../upload-sim"
 
 type Patch = Partial<Pick<CoachTheme, "background" | "bgImage" | "bgDim" | "bgBlur" | "bgWhere" | "bgAngle">>
 const KIND = (b: BackgroundStyle) => (b === "grid" || b === "glow" || b === "dots" ? "texture" : b)
@@ -23,6 +24,22 @@ export function BackgroundControl({ theme, onChange, where = true }: { theme: Co
   const file = useRef<HTMLInputElement>(null)
   const kind = KIND(theme.background)
   const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState<File | null>(null)
+  const upload = async (f: File) => {
+    setFailed(null)
+    // Simulated failure (docs/editor-menu-style.md): a file with "fail" or "offline" in its name loses the connection; Try again keeps it.
+    if (simulatedUploadFail(f)) return (setFailed(f), setError(UPLOAD_FAILED))
+    try {
+      // Figma Style · 05b Background · Image too small: too small stays soft on a big screen, so it is refused with the minimum (1600 px wide).
+      const size = await imageSize(f)
+      if (size && size.w < 1600) return setError(`This image is ${size.w} × ${size.h} px. Use one at least 1600 px wide so it stays sharp.`)
+      setError(null)
+      // At most 1600px wide, as a JPEG, so pages load fast.
+      onChange({ bgImage: await pictureFrom(f, { max: 1600, side: "width", quality: 0.8, keep: [] }) }, "bg-image")
+    } catch (err) {
+      toast.error((err as Error).message)
+    }
+  }
   const uploaded = theme.bgImage && !theme.bgImage.startsWith("preset:") ? theme.bgImage : undefined
 
   return (
@@ -74,7 +91,7 @@ export function BackgroundControl({ theme, onChange, where = true }: { theme: Co
             {BACKDROPS.map((b) => (
               <button
                 key={b.id}
-                onClick={() => onChange({ bgImage: `preset:${b.id}` }, "bg-image")}
+                onClick={() => (setError(null), setFailed(null), onChange({ bgImage: `preset:${b.id}` }, "bg-image"))}
                 aria-pressed={theme.bgImage === `preset:${b.id}`}
                 className={cn("grid gap-1 p-1 text-left t-caption", card(theme.bgImage === `preset:${b.id}`))}
               >
@@ -99,23 +116,18 @@ export function BackgroundControl({ theme, onChange, where = true }: { theme: Co
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="hidden"
-            onChange={async (e) => {
+            onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = ""
-              if (!f) return
-              try {
-                // Figma Style · 05b Background · Image too small: too small stays soft on a big screen, so it is refused with the minimum (1600 px wide).
-                const size = await imageSize(f)
-                if (size && size.w < 1600) return setError(`This image is ${size.w} × ${size.h} px. Use one at least 1600 px wide so it stays sharp.`)
-                setError(null)
-                // At most 1600px wide, as a JPEG, so pages load fast.
-                onChange({ bgImage: await pictureFrom(f, { max: 1600, side: "width", quality: 0.8, keep: [] }) }, "bg-image")
-              } catch (err) {
-                toast.error((err as Error).message)
-              }
+              if (f) void upload(f)
             }}
           />
-          {error && <Callout tone="danger" role="alert">{error}</Callout>}
+          {error && (
+            <Callout tone="danger" role="alert">
+              {error}
+              {failed && <button type="button" onClick={() => void upload(failed)} className="ml-2 underline outline-none focus-visible:ring-2 focus-visible:ring-a-border-focus">Try again</button>}
+            </Callout>
+          )}
           <SliderField
             label="Readability"
             value={Math.max(minDimOf(theme), theme.bgDim ?? 70)}

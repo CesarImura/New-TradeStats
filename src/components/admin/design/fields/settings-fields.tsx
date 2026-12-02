@@ -173,7 +173,7 @@ export function LogoColoursField() {
           onClick={() => input.current?.click()}
           className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2.5 t-caption text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground", FOCUS)}
         >
-          <ImagePlus className="size-3.5" /> {busy ? "Reading…" : colours.length ? "Another logo" : "Upload a logo"}
+          {busy ? "Reading…" : colours.length ? "Another logo" : "Upload a logo"} <ImagePlus className="size-3.5" />
         </button>
         <input
           ref={input}

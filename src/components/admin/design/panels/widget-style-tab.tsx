@@ -103,7 +103,7 @@ export function StyleTab({
       {/* First in the panel: its size, how much it shows and its layout. */}
       {part === "layout" && (
       <InspectorSection title="Layout">
-        {!pinned && def.type !== "page-header" && <p className="px-0.5 t-caption text-muted-foreground">Drag the lines between cards to resize.</p>}
+        {!pinned && def.type !== "page-header" && <p className="px-0.5 t-caption text-muted-foreground">Drag a card&apos;s edge or corner to resize it.</p>}
         {def.variants.length > 1 && (
           // Every layout of this widget as a picture, open under Size: one click swaps it on the page (the gallery's tiles, same widget, same draft).
           <Row label="Layout" stack own={look.value !== first} onReset={() => pick(lookOf(def, first))}>

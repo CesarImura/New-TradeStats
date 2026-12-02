@@ -30,7 +30,7 @@ const SECTION = {
   A10: ["Admin · 10 Community", "/admin/[coach]/community"], A11: ["Admin · 11 AI assistant", "/admin/[coach]/ai (Coming soon)"], A12: ["Admin · 12 Sales & payments", "/admin/[coach]/sales, /site/[coach]/offer/[id]"],
   A13: ["Admin · 13 Partners", "/admin/[coach]/partners"], A14: ["Admin · 14 Ranking", "/admin/[coach]/ranking"], A15: ["Admin · 15 Settings", "/admin/[coach]/settings?tab=…"],
   E01: ["Editor · 01 Menu", "/admin/[coach]/design"], E02: ["Editor · 02 Style", "/admin/[coach]/design"], E03: ["Editor · 03 Pages", "/admin/[coach]/design/pages"],
-  E04: ["Editor · 04 Join", "/admin/[coach]/design (Join) e /site/[coach]/join"], E05: ["Editor · 05 Menus and dialogs", "/admin/[coach]/design"],
+  E04: ["Editor · 04 Join", "/admin/[coach]/design (Join) e /site/[coach]/join"], E05: ["Editor · 05 Menus and dialogs", "/admin/[coach]/design"], E06: ["Editor · 06 Course", "/admin/[coach]/design (Course) e /c/[coach]/courses/[id]"],
 }
 const DIR = { Admin: "src/components/admin/", Widget: "src/components/widgets/", Public: "src/components/public/", Terminal: "src/components/" }
 
@@ -58,7 +58,7 @@ const head = (title) => [`# ${title}`, "", `Gerado por \`scripts/maps/components
 const c = head("Mapa de componentes (Figma × código)")
 const tally = comps.reduce((a, x) => ((a[x.status] = (a[x.status] || 0) + 1), a), {})
 c.push(`${comps.length} famílias na página Components (283:9649). Correspondência com o código: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(" · ")}. Componentes \`_Base\` são a estrutura interna do público e normalmente não têm export próprio.`, "")
-c.push("Seções: A01 a A15 = fluxos do Admin (Screens · Admin), E01 a E05 = grupos do Editor. Contagens incluem instâncias aninhadas. **Sem uso** = 0 instâncias nas telas oficiais (não apagar sem ok; ver status no mapa).", "")
+c.push("Seções: A01 a A15 = fluxos do Admin (Screens · Admin), E01 a E06 = grupos do Editor. Contagens incluem instâncias aninhadas. **Sem uso** = 0 instâncias nas telas oficiais (não apagar sem ok; ver status no mapa).", "")
 c.push("Como consultar: procure pelo nome do Figma, pelo ID ou pelo arquivo. Telas que usam uma seção: `docs/maps/screens.md`. Tokens: `docs/maps/tokens.md`.", "")
 for (const sec of [...new Set(comps.map((x) => x.section))]) {
   c.push(`## ${sec}`, "", "| Figma (ID) | Variantes | Propriedades | Uso Admin / Editor | Seções | Código | Status | Evidência | Importado por |", "|---|---|---|---|---|---|---|---|---|")
@@ -87,6 +87,6 @@ for (const [code, [title, route]] of Object.entries(SECTION)) {
   for (const x of list) s.push(`| \`${x.id}\` | ${x.name} | ${x.kind} | ${x.inCode.length ? x.inCode.map((f) => "`" + f + "`").join(", ") : "—"} | ${x.proto.length ? "sim" : "—"} |`)
   s.push("")
 }
-s.push("## Lacunas conhecidas", "", "- Course tour: o passo `open-course` (\"Open your course\", `src/components/admin/tour/tours.ts`) não tem tela no Figma (Code-only).", "- Telas do aluno (sino, Also by e-mail) não ficam neste arquivo.", "")
+s.push("## Lacunas conhecidas", "", "- Telas do aluno (sino, Also by e-mail) não ficam neste arquivo.", "")
 fs.writeFileSync(path.join(root, "docs/maps/screens.md"), s.join("\n") + "\n")
 console.log("components.md:", comps.length, tally, "| screens.md:", screens.length)

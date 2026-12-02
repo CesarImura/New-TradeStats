@@ -48,7 +48,7 @@ export function useConfirmSwitch() {
         <ChangeList title={`Redone from ${pending?.name ?? ""}`} items={["Fonts and heading weight", "Corners, buttons, shadow and borders", "Widget style"]} />
         <ChangeList title="Stays as it is" items={["Name and logo", "Colours and Dark or Light", "Menu, pages, spacing and background"]} />
       </div>
-      <Callout icon={<History className="size-4" />}>Your design as it is now is saved in Earlier versions (the ⋯ menu), so you can bring it back at any time.</Callout>
+      <Callout icon={<History className="size-4" />}>Your design as it is now is saved in Earlier versions (the ⋯ menu), so you can bring it back anytime.</Callout>
     </AdminModal>
   )
   return [ask, dialog] as const

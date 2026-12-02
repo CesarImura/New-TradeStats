@@ -7,7 +7,7 @@ import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
-import { DEFAULT_AI, aiAnswer, type AiReply, type AiSetup } from "@/lib/data/ai"
+import { DEFAULT_AI, aiAnswer, answerQuota, type AiReply, type AiSetup } from "@/lib/data/ai"
 import { AI_FEATURES, AI_KNOWLEDGE, AI_LIMITS, AI_QUESTIONS, type AiResult } from "@/lib/data/people"
 import { cn } from "@/lib/utils"
 import { PageHeader, useCommunityData } from "../kit"
@@ -51,12 +51,11 @@ export function AiAdmin() {
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
       <PageHeader
         title="AI assistant"
-        text="Answers students 24/7 from your courses and notes"
+        text="Answers students from your courses and notes"
         actions={
           <>
-            <Tag tone="accent" dot>V2</Tag>
             <AdminButton hierarchy="secondary" onClick={() => setTab("test")}>
-              <Play /> Test it
+              Test it <Play />
             </AdminButton>
             <AdminButton onClick={() => toast.success("Published", { description: "Students get the new answers now." })}>Publish changes</AdminButton>
           </>
@@ -77,6 +76,7 @@ export function AiAdmin() {
   )
 }
 
+/** Figma 'AI assistant · 01 Personality'. */
 function Personality({ ai, set, base, name }: { ai: AiSetup; set: (p: Partial<AiSetup>) => void; base: string; name: string }) {
   const [adding, setAdding] = useState(false)
   const [topic, setTopic] = useState("")
@@ -160,7 +160,7 @@ function Personality({ ai, set, base, name }: { ai: AiSetup; set: (p: Partial<Ai
                   />
                 ) : (
                   <AdminButton hierarchy="ghost" size="md" onClick={() => setAdding(true)}>
-                    <Plus /> Add
+                    Add <Plus />
                   </AdminButton>
                 )}
               </li>
@@ -177,6 +177,7 @@ function Personality({ ai, set, base, name }: { ai: AiSetup; set: (p: Partial<Ai
 
 const kindOf = (name: string) => (/\.pdf$/i.test(name) ? "PDF" : /\.(csv|txt)$/i.test(name) ? "Q&A list" : "Document")
 
+/** Figma 'AI assistant · 02 Knowledge'. */
 function Knowledge({ ai, set, sources }: { ai: AiSetup; set: (p: Partial<AiSetup>) => void; sources: typeof AI_KNOWLEDGE }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
@@ -198,6 +199,15 @@ function Knowledge({ ai, set, sources }: { ai: AiSetup; set: (p: Partial<AiSetup
   const isOn = (id: string, dflt: boolean) => ai.knowledge[id] ?? dflt
 
   const upload = (files: File[]) => {
+    const type = files.filter((f) => !/\.(pdf|docx?|txt|csv)$/i.test(f.name))
+    if (type.length) toast.error(type.length === 1 ? `${type[0].name} isn't a format we can read` : `${type.length} files aren't a format we can read`, { description: "Use PDF, Word, TXT or CSV." })
+    const named = new Set([...sources.map((k) => k.name.toLowerCase()), ...ai.uploaded.map((u) => u.name.toLowerCase())])
+    const fresh1 = files.filter((f) => /\.(pdf|docx?|txt|csv)$/i.test(f.name))
+    const dup = fresh1.filter((f) => named.has(f.name.toLowerCase()))
+    if (dup.length) toast.error(dup.length === 1 ? `${dup[0].name} is already added` : `${dup.length} files are already added`, { description: "Remove the old one first if you want to replace it." })
+    const empty = fresh1.filter((f) => !named.has(f.name.toLowerCase()) && f.size === 0)
+    if (empty.length) toast.error(empty.length === 1 ? `${empty[0].name} is empty` : `${empty.length} files are empty`, { description: "Pick a file with some content in it." })
+    files = fresh1.filter((f) => !named.has(f.name.toLowerCase()) && f.size > 0)
     const ok = files.filter((f) => f.size <= MAX_MB * 1024 * 1024)
     if (ok.length < files.length) toast.error(files.length === 1 ? `That file is over ${MAX_MB} MB` : `${files.length - ok.length} files are over ${MAX_MB} MB`, { description: "Split it or compress it, then try again." })
     if (!ok.length) return
@@ -218,7 +228,7 @@ function Knowledge({ ai, set, sources }: { ai: AiSetup; set: (p: Partial<AiSetup
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="t-body-m text-a-text-2">Your AI only answers from what you add here.</p>
         <AdminButton hierarchy="secondary" onClick={pick}>
-          <Upload /> Add files
+          Add files <Upload />
         </AdminButton>
       </div>
       {rows.length > 0 && <AdminTable minWidth={680}>
@@ -264,7 +274,7 @@ function Knowledge({ ai, set, sources }: { ai: AiSetup; set: (p: Partial<AiSetup
           className={cn("py-12", over && "border-a-border-active")}
           actions={
             <AdminButton onClick={pick}>
-              <Upload /> Upload a file
+              Upload a file <Upload />
             </AdminButton>
           }
         />
@@ -276,18 +286,19 @@ function Knowledge({ ai, set, sources }: { ai: AiSetup; set: (p: Partial<AiSetup
 
 const limitText = (n: number | null) => (n === null ? "—" : n === 0 ? "Unlimited" : String(n))
 
+/** Figma 'AI assistant · 03 Features & quotas'. */
 function Features({ ai, set }: { ai: AiSetup; set: (p: Partial<AiSetup>) => void }) {
   const { coach } = useCoach()
   // The free tier has no AI to tune: columns are the paid tiers.
   const tiers = coach.tiers.filter((t) => !/^\D*0$/.test(t.price))
   const limit = (f: string, tier: string, i: number): number | null => {
     const dflt = AI_LIMITS[f]?.[Math.min(i, 2)] ?? null
-    if (f === "answer") return ai.quotas[tier] ?? dflt
+    if (f === "answer") return answerQuota(ai, tier, i)
     const own = ai.limits[`${f}:${tier}`]
     return own === undefined ? dflt : own
   }
   const save = (f: string, tier: string, n: number | null) => {
-    if (f === "answer") set({ quotas: { ...ai.quotas, [tier]: n ?? 0 } })
+    if (f === "answer") set({ quotas: { ...ai.quotas, [tier]: n } })
     else set({ limits: { ...ai.limits, [`${f}:${tier}`]: n } })
   }
 
@@ -370,8 +381,9 @@ function QuotaCell({ label, value, onChange }: { label: string; value: number | 
 }
 
 type Turn = { q: string; a: AiReply; good?: boolean; fixed?: string }
-const FIRST: Turn = { q: "Should I trade during CPI?", a: { text: "No. CPI is marked as a no-trade event in your rules. Wait 15 minutes after the release, then look for your normal setup.", source: "Module 3 · Daily loss limits, 05:00" } }
+const FIRST: Turn = { q: "Should I trade during CPI?", a: aiAnswer("Should I trade during CPI?") }
 
+/** Figma 'AI assistant · 04 Test & correct'. */
 function TestChat({ corrections, onCorrect }: { corrections: AiSetup["corrections"]; onCorrect: (c: { q: string; a: string }) => void }) {
   const [q, setQ] = useState("")
   const [log, setLog] = useState<Turn[]>([FIRST])
@@ -435,7 +447,7 @@ function TestChat({ corrections, onCorrect }: { corrections: AiSetup["correction
                     <div className="flex justify-end gap-2">
                       <AdminButton hierarchy="ghost" size="lg" onClick={() => setEditing(null)}>Cancel</AdminButton>
                       <AdminButton size="lg" disabled={!fix.trim()} onClick={() => save(i)}>
-                        <Check /> Save correction
+                        Save correction <Check />
                       </AdminButton>
                     </div>
                   </div>
@@ -443,10 +455,10 @@ function TestChat({ corrections, onCorrect }: { corrections: AiSetup["correction
                   !m.fixed && (
                     <div className="flex flex-wrap items-center gap-2">
                       <AdminButton hierarchy="ghost" size="md" aria-pressed={!!m.good} className={cn(m.good && "text-a-success")} onClick={() => setLog((l) => l.map((x, j) => (j === i ? { ...x, good: !x.good } : x)))}>
-                        <Check /> Good answer
+                        Good answer <Check />
                       </AdminButton>
                       <AdminButton hierarchy="secondary" size="md" onClick={() => (setEditing(i), setFix(m.a.text))}>
-                        <Pencil /> Correct it
+                        Correct it <Pencil />
                       </AdminButton>
                     </div>
                   )
@@ -491,6 +503,7 @@ const RESULT: Record<AiResult, { label: string; tone: "success" | "warning" | "n
   blocked: { label: "Not allowed", tone: "neutral" },
 }
 
+/** Figma 'AI assistant · 05 Questions'. */
 function Questions({ rows }: { rows: typeof AI_QUESTIONS }) {
   if (rows.length === 0) return <EmptyState title="No questions yet" description="What students ask your AI shows up here, with where each answer came from." />
   return (

@@ -221,6 +221,9 @@ const store = (p, key) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) |
 }
 
 
+// O resultado do pagamento e escolhido no painel de demo, fora do produto.
+const demo = async (p, label) => { await p.getByRole("button", { name: "Demo settings" }).click(); await p.getByRole("button", { name: label }).click(); await p.keyboard.press("Escape"); await p.waitForTimeout(400) }
+
 // 7. cenarios de erro: oferta removida, cartao recusado, banco pede confirmacao, payouts nao conectado
 {
   const { ctx, p } = await fresh()
@@ -229,14 +232,14 @@ const store = (p, key) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) |
   await p.evaluate((l) => localStorage.setItem("proto:kairo:offerLinks", JSON.stringify([l[0], l[1], l[2]])), [newLink("err-declined"), newLink("err-bank"), newLink("err-gone")])
   await go(p, "/site/kairo/offer/err-declined", 4500)
   await p.locator("#of-name").fill("Err Test")
-  await p.getByRole("button", { name: "Card declined" }).click(); await p.getByRole("button", { name: /^Pay €/ }).click(); await p.waitForTimeout(1800)
+  await demo(p, "Card declined"); await p.getByRole("button", { name: /^Pay €/ }).click(); await p.waitForTimeout(1800)
   ok("cartao recusado: mostra erro e nao paga", (await p.locator("[role=alert]").first().textContent()).includes("declined") && p.url().includes("/offer/err-declined"))
   const l1 = (await store(p, "proto:kairo:offerLinks")).find((x) => x.id === "err-declined")
   ok("cartao recusado: link continua sem pagar", !l1.paidAt)
   ok("pode tentar de novo (Pay habilitado)", await p.getByRole("button", { name: /^Pay €/ }).isEnabled())
   await go(p, "/site/kairo/offer/err-bank", 4500)
   await p.locator("#of-name").fill("Err Test")
-  await p.getByRole("button", { name: "Bank asks to confirm" }).click(); await p.getByRole("button", { name: /^Pay €/ }).click(); await p.waitForTimeout(1800)
+  await demo(p, "Bank asks to confirm"); await p.getByRole("button", { name: /^Pay €/ }).click(); await p.waitForTimeout(1800)
   ok("banco pede confirmacao", (await p.locator("body").textContent()).includes("Your bank asks you to confirm"))
   await p.getByRole("button", { name: "Confirm in my bank app" }).click(); await p.waitForTimeout(2500)
   ok("confirmando no banco paga", p.url().endsWith("/site/kairo/account"), p.url())

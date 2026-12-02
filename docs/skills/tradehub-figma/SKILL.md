@@ -73,3 +73,8 @@ Model: `Admin · 12 Sales & payments` (1485:116216). Every Admin flow follows it
 
 ## Sales flow additions (23/11/2026)
 - `Admin · 12 Sales & payments` now has `Sales · 01c Payment alerts`, `01d Chart default` and `01e Members chart` stacked under `01` / `01b` in the Overview column; the Flow map line lists them. States added later keep the next letter and the next row (previous y + height + 620), so the section grows and the sections below move with it.
+
+## Figma × code differences (02/12/2026)
+- When a phrase or a detail differs, the code wins ("o código manda"): the Figma is changed, never the code, unless the code is the defect and Gustavo agrees. Each difference goes in `docs/decisoes-abertas.md` with a suggestion in product language.
+- Capture rule for comparisons: see `tradehub-figma-plugin` (extension first; one Playwright at a time on the 3100 copy; load below 4; at most 5 screens per batch).
+- Toasts sit bottom right at 24 px / 72 px; shadows are the four `Admin / Shadow / *` effect styles listed in Foundations · Admin. A new effect style or variable enters Foundations in the same task.

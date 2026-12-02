@@ -1,6 +1,6 @@
 # Mapa de tokens (Figma × código)
 
-Gerado por `scripts/maps/tokens.mjs` em 2026-11-23, commit d2198c74. Figma: arquivo XWHeEdjEiY6gWmrsg0vFIZ, exportado em 21/11/2026 (pasta `docs/maps/data`). Não editar à mão: atualizar os dados e rodar de novo.
+Gerado por `scripts/maps/tokens.mjs` em 2026-12-02, commit c361048b. Figma: arquivo XWHeEdjEiY6gWmrsg0vFIZ, exportado em 21/11/2026 (pasta `docs/maps/data`). Não editar à mão: atualizar os dados e rodar de novo.
 
 Como ler: **medido** = contagem de ocorrências no código (`--admin-…` direto, utilitário Tailwind `bg-a-…`/`rounded-a-…` e alias dentro de `admin-tokens.css`) e lista de variáveis sem uso no Figma (varredura de nós ligados, inclusive aliases). **Inferido**: nada nesta tabela; status = combinação das duas medições.
 
@@ -8,9 +8,9 @@ Regras: coleção **Terminal não se mexe** (temas e widgets do aluno; 'sem uso 
 
 ## Admin
 
-320 variáveis no Figma. em uso: 203 · sem uso direto no código: 114 · sem uso no Figma: 1 · sem uso (Figma e código): 2.
+320 variáveis no Figma. em uso: 214 · sem uso direto no código: 103 · sem uso no Figma: 1 · sem uso (Figma e código): 2.
 
-Tokens só no código (não estão na coleção do Figma): `--admin-font-family-mono`.
+Tokens só no código (não estão na coleção do Figma): `--admin-primitive-extra-0ea5e9-40`, `--admin-primitive-extra-10b981`, `--admin-primitive-extra-10b981-40`, `--admin-primitive-extra-10b981-55`, `--admin-primitive-extra-141210`, `--admin-primitive-extra-141210-16`, `--admin-primitive-extra-141210-70`, `--admin-primitive-extra-141210-8`, `--admin-primitive-extra-8b5cf6-40`, `--admin-primitive-extra-e11d48-40`, `--admin-primitive-extra-f3ece4`, `--admin-primitive-extra-f97316-40`, `--admin-font-family-mono`, `--admin-component-course-cover-breakdowns-accent`, `--admin-component-course-cover-breakdowns-glow`, `--admin-component-course-cover-light-bg`, `--admin-component-course-cover-light-breakdowns-glow`, `--admin-component-course-cover-light-chip-bg`, `--admin-component-course-cover-light-chip-border`, `--admin-component-course-cover-light-foundations-glow`, `--admin-component-course-cover-light-ink`, `--admin-component-course-cover-light-playbook-glow`, `--admin-component-course-cover-light-psychology-glow`, `--admin-component-course-cover-light-risk-lab-glow`, `--admin-component-course-cover-light-subtitle`.
 
 | Figma | Código | Valor no código (modo Admin) | Tailwind | Usos diretos | Usos Tailwind | Aliases | Status |
 |---|---|---|---|---|---|---|---|
@@ -43,30 +43,30 @@ Tokens só no código (não estão na coleção do Figma): `--admin-font-family-
 | primitive/black/60 | `--admin-primitive-black-60` | `rgb(0 0 0 / 60%)` |  | 0 | 0 | 1 | em uso |
 | primitive/white/100 | `--admin-primitive-white-100` | `#ffffff` |  | 0 | 0 | 4 | em uso |
 | color/bg/page | `--admin-color-bg-page` | `var(--admin-primitive-ink-950)` | a-page | 5 | 39 | 0 | em uso |
-| color/bg/panel | `--admin-color-bg-panel` | `var(--admin-primitive-ink-900)` | a-panel | 3 | 56 | 0 | em uso |
-| color/bg/raised | `--admin-color-bg-raised` | `var(--admin-primitive-ink-850)` | a-raised | 6 | 42 | 0 | em uso |
+| color/bg/panel | `--admin-color-bg-panel` | `var(--admin-primitive-ink-900)` | a-panel | 3 | 62 | 0 | em uso |
+| color/bg/raised | `--admin-color-bg-raised` | `var(--admin-primitive-ink-850)` | a-raised | 8 | 49 | 0 | em uso |
 | color/bg/sunk | `--admin-color-bg-sunk` | `var(--admin-primitive-ink-925)` | a-sunk | 1 | 4 | 0 | em uso |
 | color/bg/field | `--admin-color-bg-field` | `var(--admin-primitive-white-04)` | a-field | 0 | 41 | 0 | em uso |
-| color/bg/hover | `--admin-color-bg-hover` | `var(--admin-primitive-white-04)` | a-hover | 0 | 73 | 5 | em uso |
-| color/bg/selected | `--admin-color-bg-selected` | `var(--admin-primitive-white-08)` | a-selected | 0 | 44 | 1 | em uso |
+| color/bg/hover | `--admin-color-bg-hover` | `var(--admin-primitive-white-04)` | a-hover | 0 | 77 | 5 | em uso |
+| color/bg/selected | `--admin-color-bg-selected` | `var(--admin-primitive-white-08)` | a-selected | 0 | 48 | 1 | em uso |
 | color/bg/track | `--admin-color-bg-track` | `var(--admin-primitive-ink-750)` | a-track | 1 | 10 | 0 | em uso |
-| color/bg/scrim | `--admin-color-bg-scrim` | `var(--admin-primitive-black-60)` | a-scrim | 1 | 17 | 0 | em uso |
-| color/border/subtle | `--admin-color-border-subtle` | `var(--admin-primitive-white-09)` | a-border-subtle | 2 | 68 | 1 | em uso |
-| color/border/default | `--admin-color-border-default` | `var(--admin-primitive-white-14)` | a-border | 15 | 194 | 3 | em uso |
-| color/border/strong | `--admin-color-border-strong` | `var(--admin-primitive-white-22)` | a-border-strong | 1 | 85 | 2 | em uso |
-| color/border/focus | `--admin-color-border-focus` | `var(--admin-primitive-white-96)` | a-border-focus | 3 | 148 | 0 | em uso |
-| color/text/primary | `--admin-color-text-primary` | `var(--admin-primitive-white-96)` | a-text | 4 | 552 | 5 | em uso |
-| color/text/secondary | `--admin-color-text-secondary` | `var(--admin-primitive-white-52)` | a-text-2 | 2 | 387 | 2 | em uso |
-| color/text/tertiary | `--admin-color-text-tertiary` | `var(--admin-primitive-white-46)` | a-text-3 | 1 | 237 | 1 | em uso |
+| color/bg/scrim | `--admin-color-bg-scrim` | `var(--admin-primitive-black-60)` | a-scrim | 1 | 18 | 0 | em uso |
+| color/border/subtle | `--admin-color-border-subtle` | `var(--admin-primitive-white-09)` | a-border-subtle | 3 | 68 | 1 | em uso |
+| color/border/default | `--admin-color-border-default` | `var(--admin-primitive-white-14)` | a-border | 16 | 202 | 3 | em uso |
+| color/border/strong | `--admin-color-border-strong` | `var(--admin-primitive-white-22)` | a-border-strong | 1 | 88 | 2 | em uso |
+| color/border/focus | `--admin-color-border-focus` | `var(--admin-primitive-white-96)` | a-border-focus | 3 | 164 | 0 | em uso |
+| color/text/primary | `--admin-color-text-primary` | `var(--admin-primitive-white-96)` | a-text | 5 | 575 | 5 | em uso |
+| color/text/secondary | `--admin-color-text-secondary` | `var(--admin-primitive-white-52)` | a-text-2 | 2 | 412 | 2 | em uso |
+| color/text/tertiary | `--admin-color-text-tertiary` | `var(--admin-primitive-white-46)` | a-text-3 | 1 | 251 | 1 | em uso |
 | color/text/on-accent | `--admin-color-text-on-accent` | `var(--admin-primitive-white-100)` | a-on-accent | 0 | 6 | 5 | em uso |
 | color/text/accent | `--admin-color-text-accent` | `var(--admin-primitive-white-96)` | a-text-accent | 0 | 23 | 0 | em uso |
 | color/accent/default | `--admin-color-accent-default` | `var(--admin-primitive-white-96)` | a-accent | 0 | 16 | 0 | em uso |
 | color/accent/hover | `--admin-color-accent-hover` | `var(--admin-primitive-orange-800)` | a-accent-hover | 0 | 0 | 1 | em uso |
 | color/accent/strong | `--admin-color-accent-strong` | `var(--admin-primitive-orange-500)` | a-accent-strong | 0 | 25 | 1 | em uso |
-| color/accent/soft | `--admin-color-accent-soft` | `var(--admin-primitive-white-08)` | a-accent-soft | 3 | 12 | 0 | em uso |
+| color/accent/soft | `--admin-color-accent-soft` | `var(--admin-primitive-white-08)` | a-accent-soft | 3 | 9 | 0 | em uso |
 | color/status/success | `--admin-color-status-success` | `var(--admin-primitive-green-400)` | a-success | 1 | 31 | 2 | em uso |
 | color/status/success-soft | `--admin-color-status-success-soft` | `var(--admin-primitive-green-soft)` | a-success-soft | 0 | 7 | 0 | em uso |
-| color/status/danger | `--admin-color-status-danger` | `var(--admin-primitive-red-400)` | a-danger | 0 | 41 | 3 | em uso |
+| color/status/danger | `--admin-color-status-danger` | `var(--admin-primitive-red-400)` | a-danger | 1 | 55 | 3 | em uso |
 | color/status/danger-soft | `--admin-color-status-danger-soft` | `var(--admin-primitive-red-soft)` | a-danger-soft | 1 | 9 | 1 | em uso |
 | color/status/warning | `--admin-color-status-warning` | `var(--admin-primitive-amber-400)` | a-warning | 0 | 8 | 0 | em uso |
 | color/status/warning-soft | `--admin-color-status-warning-soft` | `var(--admin-primitive-amber-soft)` | a-warning-soft | 0 | 4 | 0 | em uso |
@@ -82,17 +82,17 @@ Tokens só no código (não estão na coleção do Figma): `--admin-font-family-
 | space/24 | `--admin-space-24` | `var(--admin-primitive-space-24)` |  | 0 | 0 | 0 | sem uso direto no código |
 | space/32 | `--admin-space-32` | `var(--admin-primitive-space-32)` |  | 0 | 0 | 0 | sem uso direto no código |
 | space/48 | `--admin-space-48` | `var(--admin-primitive-space-48)` |  | 0 | 0 | 0 | sem uso direto no código |
-| radius/xs | `--admin-radius-xs` | `var(--admin-primitive-radius-4)` | a-xs | 0 | 54 | 0 | em uso |
-| radius/sm | `--admin-radius-sm` | `var(--admin-primitive-radius-6)` | a-sm | 0 | 69 | 1 | em uso |
-| radius/md | `--admin-radius-md` | `var(--admin-primitive-radius-8)` | a-md | 0 | 128 | 1 | em uso |
-| radius/lg | `--admin-radius-lg` | `var(--admin-primitive-radius-12)` | a-lg | 1 | 60 | 0 | em uso |
+| radius/xs | `--admin-radius-xs` | `var(--admin-primitive-radius-4)` | a-xs | 0 | 56 | 0 | em uso |
+| radius/sm | `--admin-radius-sm` | `var(--admin-primitive-radius-6)` | a-sm | 0 | 72 | 1 | em uso |
+| radius/md | `--admin-radius-md` | `var(--admin-primitive-radius-8)` | a-md | 0 | 131 | 1 | em uso |
+| radius/lg | `--admin-radius-lg` | `var(--admin-primitive-radius-12)` | a-lg | 1 | 63 | 0 | em uso |
 | radius/xl | `--admin-radius-xl` | `16px` | a-xl | 0 | 8 | 0 | em uso |
 | radius/full | `--admin-radius-full` | `var(--admin-primitive-radius-999)` |  | 0 | 0 | 0 | sem uso direto no código |
 | font/family/primary | `--admin-font-family-primary` | `"Helvetica Neue", Helvetica, var(--ff-inter), Arial, system-ui, sans-serif` | a-sans | 6 | 1 | 1 | em uso |
 | primitive/red/40 | `--admin-primitive-red-40` | `rgb(243 90 90 / 40%)` |  | 0 | 0 | 1 | em uso |
-| color/border/danger | `--admin-color-border-danger` | `var(--admin-primitive-red-40)` | a-border-danger | 0 | 10 | 1 | em uso |
-| color/border/active | `--admin-color-border-active` | `var(--admin-primitive-white-64)` | a-border-active | 5 | 27 | 0 | em uso |
-| color/control/on | `--admin-color-control-on` | `var(--admin-primitive-orange-700)` |  | 18 | 0 | 2 | em uso |
+| color/border/danger | `--admin-color-border-danger` | `var(--admin-primitive-red-40)` | a-border-danger | 0 | 12 | 1 | em uso |
+| color/border/active | `--admin-color-border-active` | `var(--admin-primitive-white-64)` | a-border-active | 3 | 20 | 0 | em uso |
+| color/control/on | `--admin-color-control-on` | `var(--admin-primitive-orange-700)` |  | 29 | 0 | 2 | em uso |
 | color/control/off | `--admin-color-control-off` | `var(--admin-primitive-ink-750)` |  | 0 | 0 | 0 | sem uso direto no código |
 | color/control/knob | `--admin-color-control-knob` | `var(--admin-primitive-white-100)` |  | 0 | 0 | 1 | em uso |
 | color/control/mark | `--admin-color-control-mark` | `var(--admin-color-text-on-accent)` |  | 0 | 0 | 0 | sem uso direto no código |
@@ -183,33 +183,33 @@ Tokens só no código (não estão na coleção do Figma): `--admin-font-family-
 | primitive/extra/121212 | `--admin-primitive-extra-121212` | `#121212` |  | 0 | 0 | 1 | em uso |
 | component/lesson-card/thumb/stop-2 | `--admin-component-lesson-card-thumb-stop-2` | `var(--admin-primitive-extra-121212)` |  | 0 | 0 | 0 | sem uso direto no código |
 | primitive/extra/101014 | `--admin-primitive-extra-101014` | `#101014` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/bg | `--admin-component-course-cover-bg` | `var(--admin-primitive-extra-101014)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/bg | `--admin-component-course-cover-bg` | `var(--admin-primitive-extra-101014)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/f97316-55 | `--admin-primitive-extra-f97316-55` | `rgb(249 115 22 / 55%)` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/foundations/glow | `--admin-component-course-cover-foundations-glow` | `var(--admin-primitive-extra-f97316-55)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/foundations/glow | `--admin-component-course-cover-foundations-glow` | `var(--admin-primitive-extra-f97316-55)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/0a0a0d | `--admin-primitive-extra-0a0a0d` | `#0a0a0d` |  | 0 | 0 | 1 | em uso |
 | component/course-cover/glow-end | `--admin-component-course-cover-glow-end` | `var(--admin-primitive-extra-0a0a0d)` |  | 0 | 0 | 0 | sem uso direto no código |
 | primitive/extra/ffffff-7 | `--admin-primitive-extra-ffffff-7` | `rgb(255 255 255 / 7%)` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/overlay | `--admin-component-course-cover-overlay` | `var(--admin-primitive-extra-ffffff-7)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/overlay | `--admin-component-course-cover-overlay` | `var(--admin-primitive-extra-ffffff-7)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/0a0a0d-90 | `--admin-primitive-extra-0a0a0d-90` | `rgb(10 10 13 / 90%)` |  | 0 | 0 | 1 | em uso |
 | component/course-cover/fade-start | `--admin-component-course-cover-fade-start` | `var(--admin-primitive-extra-0a0a0d-90)` |  | 0 | 0 | 0 | sem uso direto no código |
 | primitive/extra/0a0a0d-0 | `--admin-primitive-extra-0a0a0d-0` | `rgb(10 10 13 / 0%)` |  | 0 | 0 | 1 | em uso |
 | component/course-cover/fade-end | `--admin-component-course-cover-fade-end` | `var(--admin-primitive-extra-0a0a0d-0)` |  | 0 | 0 | 0 | sem uso direto no código |
 | primitive/extra/f97316 | `--admin-primitive-extra-f97316` | `#f97316` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/foundations/accent | `--admin-component-course-cover-foundations-accent` | `var(--admin-primitive-extra-f97316)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/foundations/accent | `--admin-component-course-cover-foundations-accent` | `var(--admin-primitive-extra-f97316)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/ffffff-70 | `--admin-primitive-extra-ffffff-70` | `rgb(255 255 255 / 70%)` |  | 0 | 0 | 2 | em uso |
-| component/course-cover/subtitle | `--admin-component-course-cover-subtitle` | `var(--admin-primitive-extra-ffffff-70)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/subtitle | `--admin-component-course-cover-subtitle` | `var(--admin-primitive-extra-ffffff-70)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/0ea5e9-55 | `--admin-primitive-extra-0ea5e9-55` | `rgb(14 165 233 / 55%)` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/playbook/glow | `--admin-component-course-cover-playbook-glow` | `var(--admin-primitive-extra-0ea5e9-55)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/playbook/glow | `--admin-component-course-cover-playbook-glow` | `var(--admin-primitive-extra-0ea5e9-55)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/0ea5e9 | `--admin-primitive-extra-0ea5e9` | `#0ea5e9` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/playbook/accent | `--admin-component-course-cover-playbook-accent` | `var(--admin-primitive-extra-0ea5e9)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/playbook/accent | `--admin-component-course-cover-playbook-accent` | `var(--admin-primitive-extra-0ea5e9)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/8b5cf6-55 | `--admin-primitive-extra-8b5cf6-55` | `rgb(139 92 246 / 55%)` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/psychology/glow | `--admin-component-course-cover-psychology-glow` | `var(--admin-primitive-extra-8b5cf6-55)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/psychology/glow | `--admin-component-course-cover-psychology-glow` | `var(--admin-primitive-extra-8b5cf6-55)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/8b5cf6 | `--admin-primitive-extra-8b5cf6` | `#8b5cf6` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/psychology/accent | `--admin-component-course-cover-psychology-accent` | `var(--admin-primitive-extra-8b5cf6)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/psychology/accent | `--admin-component-course-cover-psychology-accent` | `var(--admin-primitive-extra-8b5cf6)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/e11d48-55 | `--admin-primitive-extra-e11d48-55` | `rgb(225 29 72 / 55%)` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/risk-lab/glow | `--admin-component-course-cover-risk-lab-glow` | `var(--admin-primitive-extra-e11d48-55)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/risk-lab/glow | `--admin-component-course-cover-risk-lab-glow` | `var(--admin-primitive-extra-e11d48-55)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/e11d48 | `--admin-primitive-extra-e11d48` | `#e11d48` |  | 0 | 0 | 1 | em uso |
-| component/course-cover/risk-lab/accent | `--admin-component-course-cover-risk-lab-accent` | `var(--admin-primitive-extra-e11d48)` |  | 0 | 0 | 0 | sem uso direto no código |
+| component/course-cover/risk-lab/accent | `--admin-component-course-cover-risk-lab-accent` | `var(--admin-primitive-extra-e11d48)` |  | 1 | 0 | 0 | em uso |
 | primitive/extra/d9d9d9 | `--admin-primitive-extra-d9d9d9` | `#d9d9d9` |  | 0 | 0 | 1 | em uso |
 | component/chart-preview/placeholder | `--admin-component-chart-preview-placeholder` | `var(--admin-primitive-extra-d9d9d9)` |  | 0 | 0 | 0 | sem uso direto no código |
 | primitive/extra/ff5500-35 | `--admin-primitive-extra-ff5500-35` | `rgb(255 85 0 / 35%)` |  | 0 | 0 | 1 | em uso |
@@ -310,8 +310,8 @@ Tokens só no código (não estão na coleção do Figma): `--admin-font-family-
 | component/step-indicator/upcoming/bg | `--admin-component-step-indicator-upcoming-bg` | `var(--admin-primitive-white-14)` |  | 1 | 0 | 0 | em uso |
 | component/step-indicator/upcoming/border | `--admin-component-step-indicator-upcoming-border` | `var(--admin-primitive-white-22)` |  | 1 | 0 | 0 | em uso |
 | component/step-indicator/upcoming/content | `--admin-component-step-indicator-upcoming-content` | `var(--admin-color-text-primary)` |  | 0 | 0 | 0 | sem uso direto no código |
-| component/choice-chip/bg/active | `--admin-component-choice-chip-bg-active` | `var(--admin-primitive-orange-soft)` |  | 2 | 0 | 0 | em uso |
-| component/choice-chip/border/active | `--admin-component-choice-chip-border-active` | `var(--admin-primitive-orange-500)` |  | 2 | 0 | 0 | em uso |
+| component/choice-chip/bg/active | `--admin-component-choice-chip-bg-active` | `var(--admin-primitive-orange-soft)` |  | 1 | 0 | 0 | em uso |
+| component/choice-chip/border/active | `--admin-component-choice-chip-border-active` | `var(--admin-primitive-orange-500)` |  | 1 | 0 | 0 | em uso |
 | component/choice-chip/border/hover | `--admin-component-choice-chip-border-hover` | `var(--admin-color-border-strong)` |  | 1 | 0 | 0 | em uso |
 | component/button/text/content/hover | `--admin-component-button-text-content-hover` | `var(--admin-primitive-orange-500)` |  | 3 | 0 | 0 | em uso |
 | primitive/extra/4ade80-40 | `--admin-primitive-extra-4ade80-40` | `rgb(74 222 128 / 40%)` |  | 0 | 0 | 1 | em uso |
@@ -341,15 +341,15 @@ Tokens só no código (não estão na coleção do Figma): `--admin-font-family-
 
 | Figma | Code syntax | Tipo | Valor ou alias (Dark) | Usos no código | Status |
 |---|---|---|---|---|---|
-| color/surface/page | `--background` | C | →primitive/gray/950 | 25 | em uso |
+| color/surface/page | `--background` | C | →primitive/gray/950 | 26 | em uso |
 | color/surface/card | `--card` | C | →primitive/gray/900 | 39 | em uso |
 | color/surface/muted | `--muted` | C | →primitive/gray/800 | 30 | em uso |
 | color/surface/sidebar | `--sidebar` | C | →primitive/gray/950 | 10 | sem uso no Figma |
-| color/text/primary | `--foreground` | C | →primitive/white/100 | 105 | em uso |
-| color/text/muted | `--muted-foreground` | C | →primitive/white/56 | 29 | em uso |
+| color/text/primary | `--foreground` | C | →primitive/white/100 | 110 | em uso |
+| color/text/muted | `--muted-foreground` | C | →primitive/white/56 | 30 | em uso |
 | color/text/on-brand | `--on-brand` | C | →primitive/white/100 | 16 | em uso |
 | color/border/default | `--border` | C | →primitive/white/11 | 37 | em uso |
-| color/brand/primary | `--primary` | C | →primitive/orange/700 | 46 | em uso |
+| color/brand/primary | `--primary` | C | →primitive/orange/700 | 51 | em uso |
 | color/brand/highlight | `--highlight` | C | →primitive/yellow/300 | 8 | sem uso no Figma |
 | color/brand/highlight-text | `--highlight-foreground` | C | →primitive/gray/950 | 5 | sem uso no Figma |
 | color/trade/profit | `--profit` | C | →primitive/green/500 | 21 | em uso |

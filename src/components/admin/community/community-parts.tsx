@@ -11,6 +11,10 @@ export const DEFAULT_DISCORD: DiscordSetup = {
   posts: { lesson: true, live: true, announcement: true, chart: false },
   removeOnCancel: true,
 }
+/** The automatic announcements (Announcements tab) are their own switches: the Discord bot has its own (Discord tab). */
+export const DEFAULT_AUTO: Record<string, boolean> = { lesson: true, live: true, chart: true }
+export const TITLE_MAX = 80
+export const BODY_MAX = 500
 /** A community made in setup starts without Discord (the demo ones have it connected). */
 export const NO_DISCORD: DiscordSetup = { ...DEFAULT_DISCORD, connected: false }
 export const NO_ANNOUNCEMENTS: Announcement[] = []
@@ -22,7 +26,7 @@ export const CHANNELS = [
 ] as const
 export const BOT_POSTS = [
   ["lesson", "New lesson published", "#announcements", "Posts to the platform when a new lesson goes live."],
-  ["live", "A live session starts", "#live", "Heads-up 15 minutes before a livestream starts."],
+  ["live", "A live session starts", "#live", "A reminder 15 minutes before a livestream starts."],
   ["chart", "A new marked-up chart", "#charts", "Posts the chart as a notice with its levels."],
 ] as const
 

@@ -112,7 +112,7 @@ export function MediaCardsEditor({
         </span>
         {saved && (
           <Button variant="ghost" size="sm" className="-mr-2 h-7 text-muted-foreground" onClick={() => onProps({ cards: "", ...Object.fromEntries(list.map((e) => [imgKey(e.id), ""])) }, "cards-reset")} title={kind === "hero" ? "Back to your courses" : "Back to the source as it is"}>
-            <RotateCcw className="size-3.5" /> Reset
+            Reset <RotateCcw className="size-3.5" />
           </Button>
         )}
       </div>
@@ -121,7 +121,7 @@ export function MediaCardsEditor({
         {list.map((e, i) => {
           const b = e.ref ? byId.get(e.ref) : undefined
           const title = e.title || b?.title || (kind === "hero" ? "Picture only" : "Untitled")
-          const pic = typeof props[imgKey(e.id)] === "string" ? String(props[imgKey(e.id)]) : b?.picture
+          const pic = typeof props[imgKey(e.id)] === "string" && props[imgKey(e.id)] ? String(props[imgKey(e.id)]) : (b?.picture ?? b?.pics?.wide?.src)
           const expanded = open === e.id
           return (
             <li
@@ -187,14 +187,14 @@ export function MediaCardsEditor({
                   </IconButton>
                 </div>
               </div>
-              {expanded && <EntryFields kind={kind} entry={e} base={b} picture={picture(typeof props[imgKey(e.id)] === "string" ? String(props[imgKey(e.id)]) : "", (v) => onProps({ [imgKey(e.id)]: v }, `img-${e.id}`))} onChange={(patch) => update(e.id, patch)} />}
+              {expanded && <EntryFields kind={kind} entry={e} base={b} inherited={!(typeof props[imgKey(e.id)] === "string" && props[imgKey(e.id)]) && !!(b?.pics?.wide || b?.pics?.poster || b?.picture)} picture={picture(typeof props[imgKey(e.id)] === "string" ? String(props[imgKey(e.id)]) : "", (v) => onProps({ [imgKey(e.id)]: v }, `img-${e.id}`))} onChange={(patch) => update(e.id, patch)} />}
             </li>
           )
         })}
       </ol>
 
       <Button variant="outline" size="sm" className="w-full" onClick={add} disabled={list.length >= max}>
-        <Plus /> Add {noun}
+        Add {noun} <Plus />
       </Button>
       <p className="t-caption text-muted-foreground">
         {list.length >= max ? `Up to ${max} ${noun}s. Delete or hide one to add another.` : `Drag to change the order. Up to ${max} ${noun}s.`}
@@ -218,7 +218,7 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
 }
 
 /** One card's or slide's fields; empty ones show what the linked course says. */
-function EntryFields({ kind, entry: e, base: b, picture, onChange }: { kind: "shelf" | "hero"; entry: MediaEntry; base?: MediaItem; picture: React.ReactNode; onChange: (patch: Partial<MediaEntry>) => void }) {
+function EntryFields({ kind, entry: e, base: b, picture, inherited, onChange }: { kind: "shelf" | "hero"; entry: MediaEntry; base?: MediaItem; picture: React.ReactNode; /** The card shows the picture of the course, lesson or file it points at. */ inherited?: boolean; onChange: (patch: Partial<MediaEntry>) => void }) {
   const off = new Set(e.off ?? [])
   const toggle = (p: Part) => {
     const next = new Set(off)
@@ -248,6 +248,7 @@ function EntryFields({ kind, entry: e, base: b, picture, onChange }: { kind: "sh
   return (
     <div className="grid gap-3 border-t p-3">
       <Field label="Picture">{picture}</Field>
+      {inherited && <p className="-mt-1 t-caption text-muted-foreground">Showing the picture from your content. Upload one to use another here.</p>}
       <div className="grid gap-2">
         <span className="t-caption-medium text-muted-foreground">Shows</span>
         <div className="flex flex-wrap gap-1.5">
@@ -259,7 +260,7 @@ function EntryFields({ kind, entry: e, base: b, picture, onChange }: { kind: "sh
               onClick={() => toggle(part)}
               className={cn(
                 "h-7 rounded-full border px-2.5 t-caption transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                off.has(part) ? "text-muted-foreground line-through decoration-muted-foreground/60" : "border-foreground/25 bg-foreground/[0.06] text-foreground",
+                off.has(part) ? "text-muted-foreground line-through decoration-muted-foreground/60" : "border-[var(--admin-color-control-on)] bg-a-raised text-foreground",
               )}
             >
               {label}

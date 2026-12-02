@@ -12,9 +12,8 @@ import { AdminButton, AttentionCard, AttentionDrawer, type AttentionItem, type A
 
 /** Overview · Needs you today (Figma Overview 01, 01h): everything that needs the coach across the Admin. The payments are one summary row from the same list as Sales · Payment alerts. */
 const OTHERS = [
-  { id: "mia", initials: "MS", name: "Mia Sørensen", reason: "Broke loss limit twice", tone: "danger", action: "Review", href: "journal", tab: "students", sub: "Student · rules broken", tag: { label: "At risk", tone: "danger" }, detail: "Broke the loss limit twice this week · NQ and ES", also: "Message" },
-  { id: "lena", initials: "LI", name: "Lena Ito", reason: "Stuck in Module 2", tone: "warning", action: "Nudge", href: "students", tab: "students", sub: "Student · Price action playbook", tag: { label: "Stuck", tone: "warning" }, detail: "No progress for 6 days · stuck in Module 2", also: "Message" },
-  { id: "feedback", initials: "KO", name: "Open feedback", reason: "3 journal entries waiting", tone: "warning", action: "Open", href: "journal", tab: "journal", sub: "Journal feedback", tag: { label: "Waiting", tone: "warning" }, detail: "3 entries waiting · oldest from Mia Sørensen, 2 days ago", also: "" },
+  { id: "mia", initials: "MS", name: "Mia Sørensen", reason: "Broke loss limit twice", tone: "danger", action: "Review", href: "students?open=s2", tab: "students", sub: "Student · rules broken", tag: { label: "At risk", tone: "danger" }, detail: "Broke the loss limit twice this week · NQ and ES", also: "Message" },
+  { id: "lena", initials: "LI", name: "Lena Ito", reason: "Stuck in Module 2", tone: "warning", action: "Nudge", href: "students?open=s4", tab: "students", sub: "Student · Price action playbook", tag: { label: "Stuck", tone: "warning" }, detail: "No progress for 6 days · stuck in Module 2", also: "Message" },
 ] as const
 
 export function NeedsYouToday({ fresh }: { fresh: boolean }) {
@@ -54,7 +53,7 @@ export function NeedsYouToday({ fresh }: { fresh: boolean }) {
       sub: u.sub,
       tag: u.tag,
       detail: u.detail,
-      actions: [{ label: u.action === "Open" ? "Open journal" : u.action, onClick: () => go(u.href) }, ...(u.also ? [{ label: u.also, onClick: () => toast(`Message to ${u.name.split(" ")[0]}`, { description: "Opens the message box in Students." }) }] : [])],
+      actions: [{ label: u.action, onClick: () => go(u.href) }, ...(u.also ? [{ label: u.also, onClick: () => toast(`Message to ${u.name.split(" ")[0]}`, { description: "Opens the message box in Students." }) }] : [])],
     })),
   ]
   return (
@@ -65,7 +64,7 @@ export function NeedsYouToday({ fresh }: { fresh: boolean }) {
         onOpenChange={setOpen}
         title="Needs you today"
         subtitle={`${items.length} items · ${alerts.length} are payments`}
-        tabs={[{ id: "failed", label: "Payments" }, { id: "students", label: "Students" }, { id: "journal", label: "Journal" }]}
+        tabs={[{ id: "failed", label: "Payments" }, { id: "students", label: "Students" }]}
         items={items.map((i) => (["dispute", "failed", "retrying"].includes(i.tab) ? { ...i, tab: "failed" } : i))}
       />
     </>

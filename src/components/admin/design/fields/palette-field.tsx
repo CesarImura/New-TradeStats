@@ -67,7 +67,7 @@ export function PaletteField() {
   const failing = checks.filter((c) => !c.pass)
 
   return (
-    <Field id="palette" label="Template greys" hint={<span title="Saved into the template with Save as template">Prototype</span>}>
+    <Field id="palette" label="Template greys" hint={<span title="Saved into the template with Save as template">Team only</span>}>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <Segmented
           label="Palette"

@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Plus, Trash2, Upload as UploadIcon } from "@/components/icons"
+import { Fragment, useEffect, useRef, useState } from "react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, ImagePlus, MoreHorizontal, Pencil, Plus, Trash2, Upload as UploadIcon } from "@/components/icons"
 import { Checkbox } from "@/components/ui/checkbox"
 import { toast } from "@/lib/toast"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
@@ -11,7 +11,7 @@ import { dropLine } from "@/components/kit/drop-line"
 import { cn } from "@/lib/utils"
 import { AdminButton, AdminSearch, Callout, EmptyState, LessonCard, Panel, ReorderHandle, SortHint, useMoveFeedback } from "../ui"
 import { LessonSelectionBar } from "./lesson-selection-bar"
-import { LessonThumb, MARK_TONE, fmtLength, lessonMark, type Upload } from "./course-parts"
+import { LessonThumb, MARK_TONE, fmtLength, lessonMark, videoProblem, visibilityOf, type Upload } from "./course-parts"
 
 /** One undo at a time: a new change replaces the last toast, so Undo always takes back the latest thing and never an older one with later work on top. */
 const UNDO_TOAST = "curriculum-undo"
@@ -45,7 +45,7 @@ const modulesMoved = (c: Course, id: string, before: string): Course => {
 }
 
 /** Content · 04 Curriculum + uploads: the course's main screen. Modules hold a grid of lesson thumbnails. */
-export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }: { course: Course; edit: (fn: (c: Course) => Course) => void; uploads: Upload[]; onOpen: (lessonId: string) => void; onUpload: (lessonId: string, file: File) => void; onReview: () => void }) {
+export function Curriculum({ course, edit, uploads, onOpen, onEditThumbnail, onUpload, onReview }: { course: Course; edit: (fn: (c: Course) => Course) => void; uploads: Upload[]; onOpen: (lessonId: string) => void; onEditThumbnail: (lessonId: string) => void; onUpload: (lessonId: string, file: File) => void; onReview: () => void }) {
   const [drag, setDrag] = useState<Drag>(null)
   const [target, setTarget] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -97,6 +97,28 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
     undoable(`${ids.size} ${ids.size === 1 ? "lesson" : "lessons"} hidden from students.`, (c) => ({ ...c, modules: c.modules.map((m) => ({ ...m, lessons: m.lessons.map((l) => (ids.has(l.id) ? { ...l, status: "draft" as Status, freePreview: false } : l)) })) }))
     setPicked([])
   }
+  const hideLesson = (l: Lesson) => undoable(`“${l.title}” hidden from students.`, (c) => ({ ...c, modules: c.modules.map((m) => ({ ...m, lessons: m.lessons.map((x) => (x.id === l.id ? { ...x, status: "draft" as Status, freePreview: false } : x)) })) }))
+  const showLesson = (l: Lesson) => undoable(`“${l.title}” shown to students.`, (c) => ({ ...c, modules: c.modules.map((m) => ({ ...m, lessons: m.lessons.map((x) => (x.id === l.id ? { ...x, status: "published" as Status } : x)) })) }))
+  /** What the lesson's ⋯ button and its right-click menu offer (Figma Content 04b: Open lesson, Edit thumbnail, Duplicate, Move earlier, Move later, Hide/Show, Delete lesson): the same list in both. */
+  const lessonActions = (m: Module, l: Lesson) => [
+    { key: "open", label: "Open lesson", icon: <Pencil /> },
+    { key: "thumb", label: "Edit thumbnail", icon: <ImagePlus /> },
+    { key: "dup", label: "Duplicate", icon: <Copy /> },
+    { key: "earlier", label: "Move earlier", icon: <ArrowLeft />, disabled: m.lessons[0]?.id === l.id },
+    { key: "later", label: "Move later", icon: <ArrowRight />, disabled: m.lessons[m.lessons.length - 1]?.id === l.id },
+    visibilityOf(l) === "hidden" ? { key: "show", label: "Show to students", icon: <Eye />, sep: true } : { key: "hide", label: "Hide from students", icon: <EyeOff />, sep: true },
+    { key: "del", label: "Delete lesson", icon: <Trash2 />, danger: true },
+  ]
+  const runAction = (key: string, m: Module, l: Lesson) => {
+    if (key === "open") onOpen(l.id)
+    else if (key === "thumb") onEditThumbnail(l.id)
+    else if (key === "dup") duplicateLesson(m, l)
+    else if (key === "earlier") stepLesson(m, l, -1)
+    else if (key === "later") stepLesson(m, l, 1)
+    else if (key === "show") showLesson(l)
+    else if (key === "hide") hideLesson(l)
+    else if (key === "del") removeLesson(l)
+  }
   const deleteSelected = () => {
     const ids = new Set(selection)
     undoable(`${ids.size} ${ids.size === 1 ? "lesson" : "lessons"} deleted.`, (c) => ({ ...c, modules: c.modules.map((m) => ({ ...m, lessons: m.lessons.filter((l) => !ids.has(l.id)) })) }))
@@ -105,8 +127,11 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
 
   /** Videos dropped or chosen on a module: one new lesson per file, named after it. */
   const addFromFiles = (moduleId: string, files: File[]) => {
-    const videos = files.filter((f) => f.type.startsWith("video/"))
-    if (!videos.length) return void toast.error("These aren't videos. Use MP4, MOV or WebM.")
+    const videos = files.filter((f) => !videoProblem(f))
+    const refused = files.filter((f) => videoProblem(f))
+    // One file says its own reason; several share one line.
+    if (refused.length) toast.error(refused.length === 1 ? `${refused[0].name}: ${videoProblem(refused[0])}` : `${refused.length} files were skipped. Use MP4, MOV or WebM up to 4 GB.`)
+    if (!videos.length) return
     const made = videos.map((f): [Lesson, File] => [{ id: uid("l"), title: f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), minutes: 0, status: "draft", chapters: [], downloads: [] }, f])
     edit((c) => ({ ...c, modules: c.modules.map((m) => (m.id === moduleId ? { ...m, lessons: [...m.lessons, ...made.map(([l]) => l)] } : m)) }))
     made.forEach(([l, f]) => onUpload(l.id, f))
@@ -273,7 +298,7 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
               </span>
               <span className="ml-auto flex items-center gap-2">
                 <AdminButton hierarchy="secondary" size="md" onClick={() => ((pickFor.current = m.id), picker.current?.click())}>
-                  <UploadIcon /> Upload videos
+                  Upload videos <UploadIcon />
                 </AdminButton>
                 <DropdownMenu>
                   <DropdownMenuTrigger render={<AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`More for ${m.title}`} />}>
@@ -308,7 +333,7 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
             </header>
 
             {open && (
-              <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4 lg:grid-cols-4">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 min-[400px]:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-4">
                 {shownIn(m).map((l) => {
                   const mark = lessonMark(l, upOf(l.id))
                   const isPicked = selection.includes(l.id)
@@ -323,7 +348,7 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
                       }}
                       onDrop={(e) => (e.stopPropagation(), dropOn(m.id, l.id))}
                       className={cn("group/lesson relative min-w-0 rounded-a-md", drag?.id === l.id && "opacity-60", target === `l:${l.id}` && drag?.kind === "lesson" && drag.id !== l.id && dropLine(edgeOf("lesson", l.id), "x"))} />}>
-                      <LessonCard selected={isPicked || flashed(l.id)} dragging={drag?.id === l.id} onClick={() => (selection.length ? toggle(l.id) : onOpen(l.id))} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight X" picture={<LessonThumb lesson={l} course={course} upload={upOf(l.id)} showTime={false} className="aspect-[1.78] w-full rounded-none border-0" />} time={l.minutes > 0 ? `${String(l.minutes).padStart(2, "0")}:00` : undefined} title={l.title} mark={mark?.text} markClassName={mark ? MARK_TONE[mark.tone] : undefined} />
+                      <LessonCard selected={isPicked || flashed(l.id)} dragging={drag?.id === l.id} onClick={() => (selection.length ? toggle(l.id) : onOpen(l.id))} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight X" picture={<LessonThumb lesson={l} course={course} number={m.lessons.indexOf(l) + 1} upload={upOf(l.id)} showTime={false} className="aspect-[1.78] w-full rounded-none border-0" />} time={l.minutes > 0 ? `${String(l.minutes).padStart(2, "0")}:00` : undefined} title={l.title} mark={mark?.text} markClassName={mark ? MARK_TONE[mark.tone] : undefined} />
                                           <label
                         className={cn(
                           "absolute top-2 left-2 z-[2] grid size-7 cursor-pointer place-items-center rounded-a-sm bg-a-scrim transition-opacity duration-150 ease-out motion-reduce:transition-none",
@@ -337,19 +362,32 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
                         hintId="curriculum-sort-hint"
                         keys="grid"
                         onMove={(by) => stepLesson(m, l, by, true)}
-                        className={cn("absolute top-2 right-2 z-[2] bg-a-scrim transition-opacity", !searching ? "opacity-0 group-hover/lesson:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" : "hidden")}
+                        className={cn("absolute top-2 right-11 z-[2] bg-a-scrim transition-opacity", !searching ? "opacity-0 group-hover/lesson:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" : "hidden")}
                       />
-                      <span aria-hidden className="pointer-events-none absolute top-10 right-2 z-[2] hidden rounded-a-xs bg-a-scrim px-1.5 py-0.5 t-micro text-a-text group-has-[:focus-visible]/lesson:block">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger render={<AdminButton hierarchy="ghost" size="md" iconOnly aria-label={`Actions for ${l.title}`} className="absolute top-2 right-2 z-[2] bg-a-scrim" onClick={(e) => e.stopPropagation()} />}>
+                          <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          {lessonActions(m, l).map((a) => (
+                            <Fragment key={a.key}>
+                              {a.sep && <DropdownMenuSeparator />}
+                              <DropdownMenuItem variant={a.danger ? "destructive" : undefined} disabled={a.disabled} onClick={() => runAction(a.key, m, l)}>{a.icon} {a.label}</DropdownMenuItem>
+                            </Fragment>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <span aria-hidden className="pointer-events-none absolute top-11 right-2 z-[2] hidden rounded-a-xs bg-a-scrim px-1.5 py-0.5 t-micro text-a-text group-has-[:focus-visible]/lesson:block">
                         Alt ← → move · X select
                       </span>
 </ContextMenuTrigger>
                     <ContextMenuContent>
-                      <ContextMenuItem onClick={() => onOpen(l.id)}><Pencil /> Open</ContextMenuItem>
-                      <ContextMenuItem disabled={m.lessons[0]?.id === l.id} onClick={() => stepLesson(m, l, -1)}><ArrowLeft /> Move earlier</ContextMenuItem>
-                      <ContextMenuItem disabled={m.lessons[m.lessons.length - 1]?.id === l.id} onClick={() => stepLesson(m, l, 1)}><ArrowRight /> Move later</ContextMenuItem>
-                      <ContextMenuItem onClick={() => duplicateLesson(m, l)}><Copy /> Duplicate</ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem variant="destructive" onClick={() => removeLesson(l)}><Trash2 /> Delete lesson</ContextMenuItem>
+                      {lessonActions(m, l).map((a) => (
+                        <Fragment key={a.key}>
+                          {a.sep && <ContextMenuSeparator />}
+                          <ContextMenuItem variant={a.danger ? "destructive" : undefined} disabled={a.disabled} onClick={() => runAction(a.key, m, l)}>{a.icon} {a.label}</ContextMenuItem>
+                        </Fragment>
+                      ))}
                     </ContextMenuContent>
                     </ContextMenu>
                   )
@@ -368,7 +406,7 @@ export function Curriculum({ course, edit, uploads, onOpen, onUpload, onReview }
       })}
 
       <AdminButton hierarchy="secondary" className="w-fit" onClick={addModule}>
-        <Plus /> Add module
+        Add module <Plus />
       </AdminButton>
       {course.modules.length === 0 && <p className="t-body-m text-a-text-2">No modules yet. A module groups lessons, like a chapter of a book.</p>}
 

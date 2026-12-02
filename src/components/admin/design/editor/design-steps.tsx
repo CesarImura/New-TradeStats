@@ -42,7 +42,8 @@ export function ThemeTab() {
   const custom = !look
   const variations = looksOf(theme.template)
   const apply = (l: Look, said: string) => {
-    change({ theme: lookPatch(l) }, "look")
+    // A theme owns the personality only: pin the menu, spacing and background as they are now, so what the template would add on top doesn't change them (the switch dialog promises they stay).
+    change({ theme: { ...lookPatch(l), nav: theme.nav, density: theme.density, background: theme.background, ...(theme.bgImage ? { bgImage: theme.bgImage } : {}) } }, "look")
     toast(`${said} applied. Your colours and logo stay.`, undo ? { action: { label: "Undo", onClick: undo } } : undefined)
   }
   const pick = (id: TemplateId) => {
@@ -64,7 +65,7 @@ export function ThemeTab() {
               onClick={() => apply(variations[0], variations[0].name)}
               className="flex h-6 items-center gap-1 rounded-md px-1.5 t-caption text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-a-border-focus"
             >
-              <RotateCcw className="size-3" /> Reset
+              Reset <RotateCcw className="size-3" />
             </button>
           )}
         </div>
@@ -97,7 +98,7 @@ export function ThemeTab() {
                 onClick={() => look?.id !== l.id && apply(l, l.name)}
                 className={cn(
                   "h-9 rounded-full border px-4 t-body-m outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-a-border-focus",
-                  look?.id === l.id ? "border-[var(--admin-component-choice-chip-border-active)] bg-[var(--admin-component-choice-chip-bg-active)] text-a-text" : "border-a-border text-a-text-2 hover:border-a-border-strong hover:text-a-text",
+                  look?.id === l.id ? "border-[var(--admin-color-control-on)] bg-a-raised text-a-text" : "border-a-border text-a-text-2 hover:border-a-border-strong hover:text-a-text",
                 )}
               >
                 {l.name}

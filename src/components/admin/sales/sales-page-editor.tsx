@@ -16,7 +16,7 @@ export function SalesPageActions({ slug, onReset }: { slug: string; onReset: () 
     <>
       <AdminButton hierarchy="ghost" onClick={onReset}>Reset to template</AdminButton>
       <AdminButton nativeButton={false} render={<a href={`/site/${slug}`} target="_blank" rel="noreferrer" />} hierarchy="secondary">
-        <ExternalLink /> Open page
+        Open page <ExternalLink />
       </AdminButton>
     </>
   )
@@ -112,7 +112,7 @@ export function SalesPageEditor({ resetSignal }: { resetSignal: number }) {
           <h2 className="t-micro uppercase text-a-text-2">Blocks · top to bottom</h2>
           <DropdownMenu>
             <DropdownMenuTrigger render={<AdminButton hierarchy="ghost" size="md" />}>
-              <Plus /> Block
+              Block <Plus />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {missing.length === 0 && <DropdownMenuItem disabled>Every block is on the page</DropdownMenuItem>}
@@ -206,7 +206,7 @@ export function SalesPageEditor({ resetSignal }: { resetSignal: number }) {
                 ))}
                 <div>
                   <AdminButton onClick={() => update(block.id, { items: [...block.items!, block.type === "faq" ? { q: "", a: "" } : { q: "", a: "", who: "" }] })} hierarchy="secondary" size="md">
-                    <Plus /> {block.type === "faq" ? "Question" : "Quote"}
+                    {block.type === "faq" ? "Question" : "Quote"} <Plus />
                   </AdminButton>
                 </div>
               </div>

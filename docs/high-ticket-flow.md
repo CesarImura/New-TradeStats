@@ -54,7 +54,7 @@ Regras: a primeira parcela é paga na hora e as outras uma por mês no mesmo dia
 
 ## 5. Como testar o protótipo
 
-`node scripts/offers-flow.mjs` (90 verificações) e `node scripts/sales-overview.mjs` (53: Sales Overview, alertas, Needs you today, gráfico, Remove student, plataforma nova) com o servidor em localhost:3000; na página pública, os botões "Prototype · what the payment returns" simulam pago, cartão recusado e confirmação do banco.
+`node scripts/offers-flow.mjs` (90 verificações) e `node scripts/sales-overview.mjs` (53: Sales Overview, alertas, Needs you today, gráfico, Remove student, plataforma nova) com o servidor em localhost:3000; na página pública, os botões "What the payment returns" no painel de demo (Demo settings) simulam pago, cartão recusado e confirmação do banco.
 
 ## 6. Sales & payments e Overview (23/11/2026)
 

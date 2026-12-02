@@ -78,12 +78,12 @@ export function CoursePageLink({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** Inside the course page: the way back to Playbook, a button like the editor's other actions. */
-export function BackToPlaybook({ onBack }: { onBack: () => void }) {
+/** Inside the course page: the way back to the courses page, named in the community's own words ("Playbook", "Academy"...), a button like the editor's other actions. */
+export function BackToPlaybook({ label, onBack }: { label: string; onBack: () => void }) {
   return (
     <div className="px-5 pt-1 pb-4">
       <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={onBack}>
-        <ArrowLeft /> Back to Playbook
+        <ArrowLeft /> Back to {label}
       </Button>
     </div>
   )
@@ -111,13 +111,13 @@ export function CourseSections({ selected, onSelect }: { selected: CourseSection
           const s = byId.get(id)!
           const on = selected === id
           return (
-            <div data-field={`course-${id}`} className={cn(menuRow(!s.on), "gap-1 py-2", on && "border-a-border-active bg-a-accent-soft hover:border-a-border-active")}>
+            <div data-field={`course-${id}`} className={cn(menuRow(!s.on), "gap-1 py-2", on && "border-[var(--admin-color-control-on)] bg-a-raised hover:border-[var(--admin-color-control-on)]")}>
               <SortHandle />
               <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : id)} className="grid min-w-0 flex-1 rounded-md py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]">
                 <span className={cn("t-body-l-medium", !s.on && "text-muted-foreground line-through")}>{s.label}</span>
                 <span className="t-caption text-muted-foreground">{s.hint}</span>
               </button>
-              <Switch size="sm" className={SWITCH_OFF} checked={s.on} aria-label={`Show ${s.label}`} onCheckedChange={(v) => toggle(id, v)} />
+              <Switch size="sm" className={SWITCH_OFF} checked={s.on} disabled={id === "hero"} aria-label={id === "hero" ? `${s.label} is always shown` : `Show ${s.label}`} onCheckedChange={(v) => toggle(id, v)} />
             </div>
           )
         }}
@@ -163,8 +163,8 @@ export function CourseInspector({ selected, onSelect }: { selected: CourseSectio
         <p className="t-caption text-muted-foreground">{section.hint}.</p>
         <Field label="Show on the page">
           <div className="flex items-center justify-between rounded-lg border border-a-border bg-a-field px-3 py-2">
-            <span className="t-body-l">{section.on ? "Shown to students" : "Hidden"}</span>
-            <Switch size="sm" className={SWITCH_OFF} checked={section.on} aria-label={`Show ${section.label}`} onCheckedChange={toggle} />
+            <span className="t-body-l">{section.id === "hero" ? "Always shown" : section.on ? "Shown to students" : "Hidden"}</span>
+            <Switch size="sm" className={SWITCH_OFF} checked={section.on} disabled={section.id === "hero"} aria-label={`Show ${section.label}`} onCheckedChange={toggle} />
           </div>
         </Field>
         <Field label="Position" hint={`${at + 1} of ${list.length}`}>

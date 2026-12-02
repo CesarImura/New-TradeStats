@@ -15,7 +15,7 @@ const parseTime = (v: string) => {
   return v.includes(":") ? m * 60 + s : m * 60
 }
 
-export function ChaptersTab({ course, lesson, t, setT, onChange }: { course: Course; lesson: Lesson; t: number; setT: (n: number) => void; onChange: (p: Partial<Lesson>) => void }) {
+export function ChaptersTab({ course, lesson, t, setT, onChange, onUpdate }: { course: Course; lesson: Lesson; t: number; setT: (n: number) => void; onChange: (p: Partial<Lesson>) => void; onUpdate: (change: (l: Lesson) => Partial<Lesson>) => void }) {
   const duration = Math.max(60, lesson.minutes * 60)
   const bar = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<number | null>(null)
@@ -29,7 +29,17 @@ export function ChaptersTab({ course, lesson, t, setT, onChange }: { course: Cou
     const r = bar.current.getBoundingClientRect()
     update(dragging, { at: Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * duration) })
   }
-  const redo = () => (set(AI_CHAPTERS.map((title, i) => ({ at: Math.round((duration / AI_CHAPTERS.length) * i), title, ai: true }))), toast("AI suggested chapters from the transcript."))
+  const redo = () => {
+    const before = lesson.chapters
+    set(AI_CHAPTERS.map((title, i) => ({ at: Math.round((duration / AI_CHAPTERS.length) * i), title, ai: true })))
+    // Chapters the coach already had come back with Undo.
+    toast("AI suggested chapters from the transcript.", before.length ? { id: "chapters-undo", action: { label: "Undo", onClick: () => onUpdate(() => ({ chapters: before })) } } : undefined)
+  }
+  const remove = (i: number) => {
+    const gone = lesson.chapters[i]
+    set(lesson.chapters.filter((_, j) => j !== i))
+    toast(`“${gone.title}” deleted.`, { id: "chapters-undo", action: { label: "Undo", onClick: () => onUpdate((l) => ({ chapters: [...l.chapters, gone].sort((a, b) => a.at - b.at) })) } })
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,7 +50,7 @@ export function ChaptersTab({ course, lesson, t, setT, onChange }: { course: Cou
             const r = bar.current.getBoundingClientRect()
             setT(Math.round(((e.clientX - r.left) / r.width) * duration))
           }}>
-          {/* Figma Content 08: one segment per chapter, the one playing in white. The handles above them stay draggable. */}
+          {/* Figma Content 05c: one segment per chapter, the one playing in white. The handles above them stay draggable. */}
           {lesson.chapters.map((c, i) => {
             const end = lesson.chapters[i + 1]?.at ?? duration
             return <span key={`seg-${i}`} aria-hidden className={cn("absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full", i === active ? "bg-a-text" : "bg-a-track")} style={{ left: `${(c.at / duration) * 100}%`, width: `calc(${((end - c.at) / duration) * 100}% - 4px)` }} />
@@ -55,8 +65,8 @@ export function ChaptersTab({ course, lesson, t, setT, onChange }: { course: Cou
       </PlayerFrame>
 
       <div className="flex flex-wrap items-center gap-3">
-        <AdminButton hierarchy="secondary" size="xl" onClick={() => (set([...lesson.chapters, { at: now, title: "New chapter" }]), setT(now))}>
-          <Plus /> Add chapter at {clock(now)}
+        <AdminButton hierarchy="secondary" size="xl" onClick={() => (lesson.chapters.some((c) => c.at === now) ? toast(`A chapter already starts at ${clock(now)}. Move the playhead first.`) : (set([...lesson.chapters, { at: now, title: "New chapter" }]), setT(now)))}>
+          Add chapter at {clock(now)} <Plus />
         </AdminButton>
         <AdminButton hierarchy="ghost" size="xl" onClick={redo}>
           Redo with AI
@@ -77,7 +87,7 @@ export function ChaptersTab({ course, lesson, t, setT, onChange }: { course: Cou
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem variant="destructive" onClick={() => set(lesson.chapters.filter((_, j) => j !== i))}>
+                <DropdownMenuItem variant="destructive" onClick={() => remove(i)}>
                   <Trash2 /> Delete chapter
                 </DropdownMenuItem>
               </DropdownMenuContent>

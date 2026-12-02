@@ -145,10 +145,12 @@ export function Payouts() {
   }
 
   const iban = state.iban ? maskIban(state.iban) : "CH93 •••• 5295 7"
+  // One name for the panel and for Change: the saved holder, else the legal name, else the sample company.
+  const holder = state.holder || state.name || `${coach.org} GmbH`
   const rows = [
     [Wallet, "Account", `IBAN ${iban}`],
     [CalendarDays, "Payout day", "Every Monday"],
-    [User, "Holder", state.name || `${coach.org} GmbH`],
+    [User, "Holder", holder],
     [Banknote, "Minimum", "None"],
     [BadgeCheck, "Status", state.review ? <Tag tone="warning" key="s">In review</Tag> : <span key="s" className="inline-flex items-center gap-2">12 Oct <Tag tone="success">Verified</Tag></span>],
     [Euro, "Currency", "EUR"],
@@ -169,7 +171,7 @@ export function Payouts() {
         <Panel className="gap-3 pb-3" data-tour="payouts-connected" data-state={state.review ? "review" : "connected"}>
           <header className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2"><h2 className="t-heading-s text-a-text">Payout account</h2>{state.review ? <Tag tone="warning">ID in review</Tag> : <Tag tone="success">Connected</Tag>}</div>
-            <AdminButton hierarchy="secondary" size="md" onClick={() => (setState({ ...state, step: 1, done: false }), setOpen(1))}>Change</AdminButton>
+            <AdminButton hierarchy="secondary" size="md" onClick={() => setOpen(1)}>Change</AdminButton>
           </header>
           <dl className="grid flex-1 gap-x-0 sm:grid-cols-2 sm:grid-rows-3">
             {rows.map(([Icon, k, v], i) => (
@@ -210,6 +212,8 @@ export function Payouts() {
         </Panel>
         )}
       </div>
+      {/* Change opens the bank step on its own: Cancel keeps the account connected; Save only swaps the IBAN and holder. */}
+      <PayoutDrawers step={open} state={state} shownHolder={holder} busy={false} onClose={() => setOpen(null)} onSave={(_, patch) => (setState({ ...state, ...patch }), setOpen(null), toast("Bank account updated", { description: "The next payout goes to the new account." }))} />
     </div>
   )
 }
@@ -218,7 +222,7 @@ export function Payouts() {
  * Connect payouts, one drawer per step (Figma 1040:1574 You are, 1040:1933 Bank account, 1040:2283 Identity check).
  * Each opens on what was saved; Continue, Save and Submit move to the next step.
  */
-function PayoutDrawers({ step, state, busy, onClose, onSave }: { step: number | null; state: Payouts; busy: boolean; onClose: () => void; onSave: (i: number, patch: Partial<Payouts>) => void }) {
+function PayoutDrawers({ step, state, shownHolder, busy, onClose, onSave }: { step: number | null; state: Payouts; /** Connected account: the holder the panel shows. */ shownHolder?: string; busy: boolean; onClose: () => void; onSave: (i: number, patch: Partial<Payouts>) => void }) {
   const [form, setForm] = useState<Payouts>(state)
   const [key, setKey] = useState<number | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -228,7 +232,7 @@ function PayoutDrawers({ step, state, busy, onClose, onSave }: { step: number | 
     // The legal name starts from the name given at sign-up (Flavio, 14/11); the coach checks it against the ID.
     // Only a person's name: a company's registered name is never the coach's own (QA 14/11).
     const name = state.name ?? (step !== null && (state.kind ?? "person") === "person" ? account()?.name : undefined)
-    setForm({ ...state, name, holder: state.holder ?? name })
+    setForm({ ...state, name, holder: shownHolder ?? state.holder ?? name })
     setFile(null)
   }
   const set = (p: Partial<Payouts>) => setForm((f) => ({ ...f, ...p }))
@@ -264,7 +268,7 @@ function PayoutDrawers({ step, state, busy, onClose, onSave }: { step: number | 
             Cancel
           </AdminButton>
           <AdminButton disabled={busy || !ready} onClick={submit}>
-            {busy && <Loader2 className="animate-spin" />} {copy.action}
+            {copy.action} {busy && <Loader2 className="animate-spin" />}
           </AdminButton>
         </>
       }
@@ -312,3 +316,5 @@ function PayoutDrawers({ step, state, busy, onClose, onSave }: { step: number | 
     </AdminDrawer>
   )
 }
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Sales · 14 Payouts, 14b Change bank account · Invalid IBAN

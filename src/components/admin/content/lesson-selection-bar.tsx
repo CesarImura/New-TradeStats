@@ -11,7 +11,7 @@ import { AdminButton } from "../ui"
 export function LessonSelectionBar({ count, modules, onMove, onHide, onDelete, onClear }: { count: number; modules: { id: string; title: string }[]; onMove: (moduleId: string) => void; onHide: () => void; onDelete: () => void; onClear: () => void }) {
   return (
     <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-200 motion-safe:ease-out">
-      <div role="region" aria-label="Selected lessons" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-a-lg border border-a-border-strong bg-a-raised py-1.5 pr-1.5 pl-3.5 shadow-[0_16px_40px_rgb(0_0_0/0.55)]">
+      <div role="region" aria-label="Selected lessons" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-a-lg border border-a-border-strong bg-a-raised py-1.5 pr-1.5 pl-3.5 shadow-a-popover">
         <span role="status" aria-live="polite" className="mr-1.5 t-body-m text-a-text">
           {count} {count === 1 ? "lesson" : "lessons"} selected
         </span>
@@ -31,10 +31,10 @@ export function LessonSelectionBar({ count, modules, onMove, onHide, onDelete, o
           </DropdownMenuContent>
         </DropdownMenu>
         <AdminButton hierarchy="secondary" size="md" onClick={onHide}>
-          <EyeOff /> Hide
+          Hide <EyeOff />
         </AdminButton>
         <AdminButton hierarchy="danger" size="md" onClick={onDelete}>
-          <Trash2 /> Delete
+          Delete <Trash2 />
         </AdminButton>
         <AdminButton hierarchy="ghost" size="md" iconOnly aria-label="Clear selection" onClick={onClear}>
           <X />

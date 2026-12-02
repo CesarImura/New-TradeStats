@@ -11,8 +11,11 @@ import { useNewPlatform } from "./use-new-platform"
 import { NeedsYouToday } from "./needs-you-today"
 import { AdminAvatar, AdminButton, AdminFilter, AdminPageHeader, AdminTabs, EmptyState, LiveDot, Metric as MetricCard, Panel, Tag, TabStackPane, tabDirection } from "@/components/admin/ui"
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart"
-import { COURSES, EVENTS } from "@/lib/data/sample"
-import { NOW } from "@/lib/data/schedule"
+import { COURSES } from "@/lib/data/sample"
+import { NOW, useSchedule } from "@/lib/data/schedule"
+import { useLivestreams } from "@/lib/data/livestreams"
+import { lastLivePeak, liveCandidates } from "@/lib/data/agenda"
+import { countdown, dayLabel, pickNextLive, remindFails, tierShares } from "@/lib/data/overview-rules"
 import { cn } from "@/lib/utils"
 
 /** "Today" in the prototype's sample data. */
@@ -24,33 +27,34 @@ type Range = keyof typeof RANGES
 /**
  * The four numbers over the chart follow the chart's Period and Tier (Overview decision 21/11: a figure that says "last 30 days"
  * while the chart shows 7 contradicted it). Samples of the whole community per period, each with the previous period as the comparison;
- * a tier takes its share of students, sign-ups and revenue (the rules rate does not depend on the tier).
+ * a tier takes its share of students, sign-ups and lessons; revenue follows what its members pay (a free tier has €0).
  */
-const KPI_SAMPLE: Record<Range, { active: [number, number]; revenue: [number, number]; joined: [number, number]; rules: [number, number]; entries: number }> = {
-  "7": { active: [171, 164], revenue: [8420, 8170], joined: [11, 12], rules: [86, 85], entries: 74 },
-  "30": { active: [194, 182.67], revenue: [37180, 35000], joined: [40, 44], rules: [84, 81], entries: 312 },
-  "90": { active: [208, 197], revenue: [104900, 96300], joined: [118, 102], rules: [82, 82], entries: 903 },
+const KPI_SAMPLE: Record<Range, { active: [number, number]; revenue: [number, number]; joined: [number, number]; lessons: [number, number] }> = {
+  "7": { active: [171, 164], revenue: [8420, 8170], joined: [11, 12], lessons: [322, 296] },
+  "30": { active: [194, 182.67], revenue: [37180, 35000], joined: [40, 44], lessons: [1380, 1295] },
+  "90": { active: [208, 197], revenue: [104900, 96300], joined: [118, 102], lessons: [4140, 3890] },
 }
 const euro = (n: number) => `€${Math.round(n).toLocaleString("en")}`
 const signed = (n: number, unit = "") => (n === 0 ? `0${unit}` : `${n < 0 ? "−" : "+"}${Math.abs(n)}${unit}`)
 const tone = (n: number) => (n > 0 ? ("success" as const) : n < 0 ? ("danger" as const) : undefined)
 
-function headlineFor(range: Range, share: number) {
+function headlineFor(range: Range, share: number, revShare: number) {
   const k = KPI_SAMPLE[range]
   const before = `vs previous ${range} days`
   const active = Math.round(k.active[0] * share)
   const activeBefore = k.active[1] * share
-  const revenue = k.revenue[0] * share
-  const revenueBefore = k.revenue[1] * share
+  const revenue = k.revenue[0] * revShare
+  const revenueBefore = k.revenue[1] * revShare
   const joined = Math.round(k.joined[0] * share)
   const joinedBefore = Math.round(k.joined[1] * share)
   const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 1000) / 10 : 0)
-  const rulesDiff = k.rules[0] - k.rules[1]
+  const lessons = Math.round(k.lessons[0] * share)
+  const lessonsBefore = Math.round(k.lessons[1] * share)
   return [
     { label: "Active students", value: active.toLocaleString("en"), delta: `${signed(pct(k.active[0] * share, activeBefore), "%")} ${before}`, tone: tone(active - activeBefore), href: "students" },
     { label: "Revenue", value: euro(revenue), delta: `${signed(pct(revenue, revenueBefore), "%")} · ${euro(Math.abs(revenue - revenueBefore))} ${revenue >= revenueBefore ? "more" : "less"}`, tone: tone(revenue - revenueBefore), href: "sales" },
     { label: "New students", value: String(joined), delta: `${signed(joined - joinedBefore)} ${before}`, tone: tone(joined - joinedBefore), href: "students" },
-    { label: "Rules followed", value: `${k.rules[0]}%`, delta: `${signed(rulesDiff)} pp · ${Math.round(k.entries * share)} journal entries`, tone: tone(rulesDiff), href: "journal" },
+    { label: "Lessons finished", value: lessons.toLocaleString("en"), delta: `${signed(pct(lessons, lessonsBefore), "%")} ${before}`, tone: tone(lessons - lessonsBefore), href: "content" },
   ]
 }
 
@@ -69,7 +73,6 @@ const VIEWS: { id: string; label: string; metrics: Metric[] }[] = [
       { id: "revenue", label: "Revenue", daily: 598, sum: true, money: true, trend: 0.3, href: "sales" },
       { id: "active", label: "Active students", daily: 182, trend: 0.12, href: "students" },
       { id: "new", label: "New students", daily: 1.6, sum: true, trend: 0.4, href: "students" },
-      { id: "feedback", label: "Open feedback", daily: 3, trend: -0.2, href: "journal" },
       { id: "lessons", label: "Lessons finished", daily: 46, sum: true, trend: 0.18, href: "content" },
       { id: "live", label: "Live attendance", daily: 41, unit: "avg", trend: 0.08, href: "calendar" },
     ],
@@ -82,7 +85,6 @@ const VIEWS: { id: string; label: string; metrics: Metric[] }[] = [
       { id: "s-new", label: "New students", daily: 1.6, sum: true, trend: 0.4, href: "students" },
       { id: "s-left", label: "Cancelled", daily: 0.3, sum: true, trend: -0.3, href: "students" },
       { id: "s-risk", label: "At risk", daily: 4, trend: -0.15, href: "students" },
-      { id: "s-journal", label: "Journal entries", daily: 74, sum: true, trend: 0.22, href: "journal" },
     ],
   },
   {
@@ -104,7 +106,6 @@ const VIEWS: { id: string; label: string; metrics: Metric[] }[] = [
       { id: "e-live", label: "Live attendance", daily: 41, unit: "avg", trend: 0.08, href: "calendar" },
       { id: "e-posts", label: "Community posts", daily: 38, sum: true, trend: 0.25, href: "community" },
       { id: "e-ai", label: "AI questions", daily: 112, sum: true, trend: 0.45, href: "ai" },
-      { id: "e-answered", label: "Feedback answered", daily: 6, sum: true, trend: 0.1, href: "journal" },
     ],
   },
 ]
@@ -153,13 +154,6 @@ function format(m: Metric, v: number) {
   return m.money ? `€${text}` : text
 }
 
-/** "2h 14m", "2 days": how far away the next live is. */
-function inText(min: number) {
-  if (min < 60) return `${min}m`
-  if (min < 2880) return `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`
-  return `${Math.round(min / 1440)} days`
-}
-
 /** Banner surface (Figma 524:7278 "Grain"): three soft glows on a warm base, with a fine grain on top. */
 const BANNER_BG = [
   "radial-gradient(ellipse 60% 120% at 82% 30%, rgb(255 106 31) 0%, rgb(255 106 31 / 0.55) 31%, transparent 62%)",
@@ -170,16 +164,41 @@ const BANNER_BG = [
 const BANNER_GRAIN =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 -0.3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")"
 
-/** The next live, on the highlight surface: the one warm block on the page. Sample copy from Figma 524:7277. */
+/** The next live, on the highlight surface: the one warm block on the page. It reads the single agenda (Calendar events and Livestreams), so a live scheduled there shows here. Sample copy from Figma 524:7277; states Figma Overview 01, 01i (Remind failed), 01j (Live now). */
 function NextLiveBanner({ base }: { base: string }) {
-  const next = EVENTS.find((e) => e.kind === "live")
-  if (!next) return null
-  const expected = next.seats?.split(" ")[0] ?? "0"
+  const { coach } = useCoach()
+  const schedule = useSchedule(coach)
+  const streams = useLivestreams(coach)
+  const next = pickNextLive(liveCandidates(schedule, streams, NOW), NOW)
+  if (!next) {
+    // Figma Overview 01b: the empty banner with its "Schedule one" action.
+    return (
+      <EmptyState
+        compact
+        title="No livestream scheduled"
+        className="py-6"
+        actions={
+          <AdminButton hierarchy="secondary" nativeButton={false} render={<Link href={`${base}/livestreams`} />}>
+            Schedule one <ArrowRight />
+          </AdminButton>
+        }
+      />
+    )
+  }
+  const peak = lastLivePeak(streams)
   const stats = [
-    { value: next.time, label: next.day === "Mon" ? "Today" : next.day },
-    { value: expected, label: "Expected" },
-    { value: "38", label: "Last live" },
+    { value: next.liveNow ? "On air" : next.start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), label: next.liveNow ? "Now" : dayLabel(next.start, NOW) },
+    { value: String(next.expected), label: "Expected" },
+    { value: peak === undefined ? "—" : String(peak), label: "Last live" },
   ]
+  const studio = `${base}/livestreams${next.streamId ? `/${next.streamId}` : ""}`
+  const remind = () => {
+    if (remindFails(typeof navigator === "undefined" || navigator.onLine)) {
+      toast.error("Couldn't send the reminder", { description: "Check your connection and try again.", action: { label: "Try again", onClick: remind } })
+      return
+    }
+    toast("Reminder sent", { description: "Signed-up students get a nudge." })
+  }
   return (
     <section aria-label="Next live" className="relative isolate flex flex-col gap-6 overflow-hidden rounded-a-lg px-5 py-5 text-a-on-highlight shadow-[0_0_28px_rgb(255_106_31/0.2)] md:min-h-[172px] md:flex-row md:items-stretch md:justify-between md:px-7" style={{ backgroundImage: BANNER_BG }}>
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-[0.16] mix-blend-multiply" style={{ backgroundImage: BANNER_GRAIN }} />
@@ -187,9 +206,9 @@ function NextLiveBanner({ base }: { base: string }) {
         <div className="flex flex-col gap-2.5">
           <span className="t-mono-data flex items-center gap-2 uppercase">
             <span aria-hidden className="size-[5px] rounded-full bg-a-on-highlight" />
-            Next live - in {inText(134)}
+            {next.liveNow ? "Live now" : `Next live in ${countdown(next.minutes)}`}
           </span>
-          <h2 className="t-title md:t-display [overflow-wrap:anywhere]">NY open, live trading</h2>
+          <h2 className="t-title md:t-display [overflow-wrap:anywhere]">{next.title}</h2>
         </div>
         <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-3">
           {stats.map((st) => (
@@ -202,14 +221,16 @@ function NextLiveBanner({ base }: { base: string }) {
       </div>
       <div className="flex w-full shrink-0 flex-col gap-2 rounded-a-10 bg-a-page px-4 py-3.5 text-a-text md:w-[255px]">
         <span className="t-mono-data uppercase text-a-text-2">Studio</span>
-        <span className="t-body-m text-a-text-nav">Camera, screen and chat are ready. {expected} students said they will join.</span>
+        <span className="t-body-m text-a-text-nav">{next.liveNow ? "You are on air. Open the studio to see the chat." : `Camera, screen and chat are ready. ${next.expected} students said they will join.`}</span>
         <div className="flex gap-2">
-          <AdminButton hierarchy="highlight" size="xl" nativeButton={false} render={<Link href={`${base}/livestreams`} />}>
+          <AdminButton hierarchy="highlight" size="xl" nativeButton={false} render={<Link href={studio} />}>
             Open studio
           </AdminButton>
-          <AdminButton hierarchy="secondary" size="xl" className="min-w-0 flex-1" onClick={() => toast("Reminder sent", { description: "Signed-up students get a nudge." })}>
-            Remind
-          </AdminButton>
+          {!next.liveNow && (
+            <AdminButton hierarchy="secondary" size="xl" className="min-w-0 flex-1" onClick={remind}>
+              Remind
+            </AdminButton>
+          )}
         </div>
       </div>
     </section>
@@ -267,13 +288,13 @@ export function AdminOverview() {
   const { coach, base } = useCoach()
   // A platform made in setup has no numbers yet: the same screen, with zeros and empty lists instead of the sample.
   const fresh = useNewPlatform()
-  const members = coach.tiers.reduce((n, t) => n + t.members, 0)
 
   const [view, setView] = useState(VIEWS[0].id)
   const [range, setRange] = useState<Range>("30")
   const tiers = Object.fromEntries([["all", "All tiers"], ...coach.tiers.map((t) => [t.id, t.name])]) as Record<string, string>
   const [tier, setTier] = useState("all")
-  const share = fresh ? 0 : tier === "all" ? 1 : (coach.tiers.find((t) => t.id === tier)?.members ?? 0) / Math.max(members, 1)
+  const share = fresh ? 0 : tierShares(coach.tiers, tier).people
+  const revShare = fresh ? 0 : tierShares(coach.tiers, tier).revenue
   const metrics = VIEWS.find((v) => v.id === view)!.metrics
   const [lower, setLower] = useState<"courses" | "questions">("courses")
   // The chart morphs from one dataset to the next (a view, a tier or a period), but does not play its growing intro when the page opens.
@@ -301,19 +322,15 @@ export function AdminOverview() {
         { label: "Active students", value: "0", delta: "Invite people to start", href: "students", tone: undefined },
         { label: "Revenue", value: "€0", delta: "No sales yet", href: "sales", tone: undefined },
         { label: "New students", value: "0", delta: "Shows once students join", href: "students" },
-        { label: "Rules followed", value: "—", delta: "Shows once students trade", href: "journal" },
+        { label: "Lessons finished", value: "0", delta: "Shows once students start lessons", href: "content" },
       ]
-    : headlineFor(range, share)
+    : headlineFor(range, share, revShare)
   const courses = fresh ? [] : COURSES.slice(0, 3)
   const questions = fresh ? [] : OPEN_QUESTIONS
 
   return (
     <div className="flex w-full flex-col gap-4">
-      {fresh ? (
-        <EmptyState compact title="No livestream scheduled" className="py-6" />
-      ) : (
-        <NextLiveBanner base={base} />
-      )}
+      <NextLiveBanner base={base} />
 
       <AdminPageHeader
         className="pt-6 [&>div:first-child]:gap-1.5"
@@ -330,7 +347,7 @@ export function AdminOverview() {
             </span>
             <div className="inline-flex">
               <AdminButton size="xl" className="rounded-r-none" nativeButton={false} render={<Link href={`${base}/livestreams`} />}>
-                <Video /> Go live
+                Go live <Video />
               </AdminButton>
               <AdminButton size="xl" iconOnly aria-label="Live options" className="rounded-l-none border-l border-white/20" nativeButton={false} render={<Link href={`${base}/calendar`} />}>
                 <ArrowRight />

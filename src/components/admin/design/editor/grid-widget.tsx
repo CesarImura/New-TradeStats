@@ -11,7 +11,7 @@ import { PHASE_LABEL } from "../panels/builder-panels"
 
 /** The editor's own chips on the canvas (a widget's name, its quick bar): near-black with white text and a fine light edge, the same on every theme. */
 // --ui-zoom undoes the canvas's scale, so the editor's chips keep their real size (24px buttons) however small the page is drawn.
-const EDITOR_CHIP = "[zoom:var(--ui-zoom,1)] bg-[#141416] text-white shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_6px_16px_-6px_rgb(0_0_0/0.7)]"
+const EDITOR_CHIP = "[zoom:var(--ui-zoom,1)] bg-[var(--admin-color-bg-raised)] text-white shadow-a-chip"
 /** One button of the quick bar: 24px tall, a lighter fill on hover, a white ring on keyboard focus. */
 const QUICK = "grid h-6 min-w-6 place-items-center rounded-md outline-none transition-[background-color,color,scale] duration-150 ease-out hover:bg-white/12 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:scale-[0.94]"
 
@@ -88,7 +88,7 @@ export function GridWidget({ w, fixed = false, selected, available, onRemove, on
               <button type="button" aria-label={`Duplicate ${def.name}`} title="Duplicate" className={cn(QUICK, "text-white/75")} onClick={onDuplicate}>
                 <Copy className="size-3.5" />
               </button>
-              <button type="button" aria-label={`Remove ${def.name}`} title="Remove (⌫)" className={cn(QUICK, "text-white/75 hover:text-[#ff6b6b]")} onClick={onRemove}>
+              <button type="button" aria-label={`Remove ${def.name}`} title="Remove (⌫)" className={cn(QUICK, "text-white/75 hover:text-[var(--admin-color-status-danger)]")} onClick={onRemove}>
                 <Trash2 className="size-3.5" />
               </button>
             </>

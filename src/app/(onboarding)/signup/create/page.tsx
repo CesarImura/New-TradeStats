@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react"
 import { ArrowLeft } from "@/components/icons"
 import { SignupFrame, SignupTitle, useSignupGo } from "@/components/onboarding/signup-frame"
+import { demoMail } from "@/components/onboarding/demo-emails"
 import { AdminButton, AdminField, adminControl } from "@/components/admin/ui"
 import { account, setAccount } from "@/lib/data/communities"
 import { cn } from "@/lib/utils"
@@ -31,6 +32,8 @@ export default function CreateAccount() {
     setName(n)
     setEmail(m)
   }
+  // Prototype scenario: taken@… already has an account (docs/onboarding-flow.md).
+  const [taken, setTaken] = useState(false)
   const errors = {
     name: !name.trim() ? "Tell us your name." : undefined,
     email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "That e-mail doesn't look right." : undefined,
@@ -39,6 +42,7 @@ export default function CreateAccount() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (errors.name || errors.email) return
+    if (demoMail(email) === "taken") return setTaken(true)
     // A new account starts clean: no answers and no platform yet. Back from About you with the same e-mail keeps
     // what was already answered.
     const before = account()
@@ -58,8 +62,8 @@ export default function CreateAccount() {
         <AdminField label="Your name">
           {(f) => <input {...f} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className={cn(adminControl, "h-11")} />}
         </AdminField>
-        <AdminField label="E-mail" error={left && email.trim() ? errors.email : undefined}>
-          {(f) => <input {...f} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setLeft(true)} placeholder="you@example.com" className={cn(adminControl, "h-11")} />}
+        <AdminField label="E-mail" error={taken ? "This e-mail already has an account. Go Back and log in." : left && email.trim() ? errors.email : undefined}>
+          {(f) => <input {...f} type="email" autoComplete="email" value={email} onChange={(e) => (setEmail(e.target.value), setTaken(false))} onBlur={() => setLeft(true)} placeholder="you@example.com" className={cn(adminControl, "h-11")} />}
         </AdminField>
         <AdminButton type="submit" className="w-full" disabled={!!errors.name || !!errors.email}>Continue</AdminButton>
       </form>

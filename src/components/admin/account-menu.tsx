@@ -13,7 +13,7 @@ import { DEMO_ADMIN } from "@/lib/data/account"
 export function AccountMenu({ base, studentBase }: { base: string; studentBase: string }) {
   return (
     <AdminMenu>
-      <AdminMenuTrigger aria-label={`Account, ${DEMO_ADMIN.name}`} className="rounded-full outline-none transition-opacity duration-150 ease-out focus-visible:ring-2 focus-visible:ring-a-border-focus data-popup-open:opacity-80 motion-reduce:transition-none">
+      <AdminMenuTrigger aria-label={`Account, ${DEMO_ADMIN.name}`} className="rounded-full p-0 outline-none transition-opacity pointer-coarse:-m-1 pointer-coarse:p-1 duration-150 ease-out focus-visible:ring-2 focus-visible:ring-a-border-focus data-popup-open:opacity-80 motion-reduce:transition-none">
         <Avatar className="size-8">
           <AvatarFallback className="bg-a-track t-micro text-a-text ring-1 ring-inset ring-a-border">{DEMO_ADMIN.initials}</AvatarFallback>
         </Avatar>

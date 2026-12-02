@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "@/lib/toast"
 import { AdminButton, AdminDrawer, AdminModal, adminControl } from "@/components/admin/ui"
 import { ChoiceChip } from "@/components/onboarding/signup-frame"
@@ -30,7 +30,7 @@ export function HelpPanels({ kind, onClose }: Props) {
 
 type Message = { from: "team" | "you"; text: string }
 const START: Message[] = [
-  { from: "team", text: "Hi Lio, I’m Sam from the Traderhub team. How can I help you set up?" },
+  { from: "team", text: "Hi Lio, I’m Sam from the TradeHub team. How can I help you set up?" },
   { from: "you", text: "How do I add my videos from YouTube?" },
   { from: "team", text: "Open Content, choose New course and pick Import links. Paste one link per line and we do the rest. Want me to walk you through it on a call?" },
 ]
@@ -38,24 +38,38 @@ const START: Message[] = [
 function ChatDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [messages, setMessages] = useState(START)
   const [draft, setDraft] = useState("")
+  const [typing, setTyping] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  // Prototype: the team answers a moment later, once per message (nothing is sent anywhere).
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     const text = draft.trim()
-    if (!text) return
+    if (!text || typing) return
     setMessages((m) => [...m, { from: "you", text }])
     setDraft("")
+    setTyping(true)
+    timer.current = setTimeout(() => {
+      setMessages((m) => [...m, { from: "team", text: "Thanks, got it. I’m looking into this and I’ll write back here in a few minutes." }])
+      setTyping(false)
+    }, 1200)
   }
   return (
     <AdminDrawer open={open} onOpenChange={onOpenChange} title="Chat with us" subtitle="We usually reply within a few minutes." bodyClassName="gap-5 px-6 py-6">
       {messages.map((m, i) => (
         <div key={i} className={cn("flex max-w-[380px] flex-col gap-1.5", m.from === "you" ? "items-end self-end" : "items-start")}>
-          <span className="t-caption text-a-text-3">{m.from === "you" ? "You" : "Sam · Traderhub"}</span>
+          <span className="t-caption text-a-text-3">{m.from === "you" ? "You" : "Sam · TradeHub"}</span>
           <p className="rounded-a-lg bg-a-raised px-3.5 py-2.5 t-body-m text-a-text">{m.text}</p>
         </div>
       ))}
+      {typing && (
+        <span role="status" className="t-caption text-a-text-3">
+          Sam is typing…
+        </span>
+      )}
       <form onSubmit={send} className="sticky bottom-0 -mx-6 mt-auto -mb-6 flex items-center gap-2 border-t border-a-border bg-a-panel px-6 py-4">
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" aria-label="Message" className={cn(adminControl, "h-9 flex-1")} />
-        <AdminButton type="submit" disabled={!draft.trim()}>
+        <AdminButton type="submit" disabled={!draft.trim() || typing}>
           Send
         </AdminButton>
       </form>
@@ -70,6 +84,19 @@ const TIMES = ["09:30", "10:00", "11:30", "14:00", "15:30", "16:00"]
 function CallModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [day, setDay] = useState("Tue 18")
   const [time, setTime] = useState("14:00")
+  const [busy, setBusy] = useState(false)
+  const [taken, setTaken] = useState(false)
+  const pick = (set: (v: string) => void) => (v: string) => (set(v), setTaken(false))
+  // Prototype scenario (docs/onboarding-flow.md): Mon 17 at 09:30 is taken between picking and confirming.
+  const confirm = () => {
+    setBusy(true)
+    setTimeout(() => {
+      setBusy(false)
+      if (day === "Mon 17" && time === "09:30") return setTaken(true)
+      toast(`Call booked for ${day} at ${time}.`)
+      onOpenChange(false)
+    }, 600)
+  }
   return (
     <AdminModal
       open={open}
@@ -83,13 +110,8 @@ function CallModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
           <AdminButton hierarchy="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </AdminButton>
-          <AdminButton
-            onClick={() => {
-              toast(`Call booked for ${day} at ${time}.`)
-              onOpenChange(false)
-            }}
-          >
-            Confirm call
+          <AdminButton onClick={confirm} disabled={busy}>
+            {busy ? "Booking…" : "Confirm call"}
           </AdminButton>
         </>
       }
@@ -98,7 +120,7 @@ function CallModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
         <span className="t-caption text-a-text-2">Pick a day</span>
         <div className="flex flex-wrap gap-2">
           {DAYS.map((d) => (
-            <ChoiceChip key={d} checked={day === d} onClick={() => setDay(d)}>
+            <ChoiceChip key={d} checked={day === d} onClick={() => pick(setDay)(d)}>
               {d}
             </ChoiceChip>
           ))}
@@ -108,12 +130,17 @@ function CallModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
         <span className="t-caption text-a-text-2">Pick a time</span>
         <div className="flex flex-wrap gap-2">
           {TIMES.map((t) => (
-            <ChoiceChip key={t} checked={time === t} onClick={() => setTime(t)}>
+            <ChoiceChip key={t} checked={time === t} onClick={() => pick(setTime)(t)}>
               {t}
             </ChoiceChip>
           ))}
         </div>
       </div>
+      {taken && (
+        <p role="alert" className="t-body-m text-a-danger">
+          That time was just taken. Pick another.
+        </p>
+      )}
       <p className="t-caption text-a-text-2">30 minutes · Video call in the platform · Europe/Lisbon</p>
     </AdminModal>
   )
@@ -121,7 +148,7 @@ function CallModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 
 const WORK = [
   { id: "design", title: "Design your platform", text: "Logo, colours, look and layout" },
-  { id: "tiers", title: "Create your tiers", text: "Names, prices and what each one unlocks" },
+  { id: "tiers", title: "Create your tiers", text: "Names, prices and what each one includes" },
   { id: "course", title: "Add your first course", text: "Upload your videos and we build the lessons" },
   { id: "payouts", title: "Connect payouts", text: "You enter your bank details yourself", off: true },
 ]
@@ -129,6 +156,15 @@ const WORK = [
 function SetupModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [picked, setPicked] = useState<string[]>(WORK.filter((w) => !w.off).map((w) => w.id))
   const [note, setNote] = useState("")
+  const [busy, setBusy] = useState(false)
+  const send = () => {
+    setBusy(true)
+    setTimeout(() => {
+      setBusy(false)
+      toast("Request sent. We reply within one business day.")
+      onOpenChange(false)
+    }, 600)
+  }
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
     <AdminModal
@@ -143,14 +179,8 @@ function SetupModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           <AdminButton hierarchy="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </AdminButton>
-          <AdminButton
-            disabled={!picked.length}
-            onClick={() => {
-              toast("Request sent. We reply within one business day.")
-              onOpenChange(false)
-            }}
-          >
-            Send request
+          <AdminButton disabled={!picked.length || busy} onClick={send}>
+            {busy ? "Sending…" : "Send request"}
           </AdminButton>
         </>
       }
@@ -177,3 +207,5 @@ function SetupModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
     </AdminModal>
   )
 }
+
+// Figma (Screens · Admin, atualizado 01/12/2026): Onboarding · Help 01b Sam is typing, 02b Time just taken

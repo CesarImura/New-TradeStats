@@ -28,7 +28,7 @@ const MODES = [
 ] as const
 type Mode = (typeof MODES)[number]["id"]
 
-/** Students · 03 Import or invite (Figma 1485:74593): choose where they come from, check the columns, invite. Three steps, the same modal throughout. */
+/** Students · 03 Import or invite (Figma 1485:74593; step 3 done: 03c 2840:109495): choose where they come from, check the columns, invite. Three steps, the same modal throughout. */
 export function ImportDialog({ open, onOpenChange, existing, onImported }: { open: boolean; onOpenChange: (o: boolean) => void; /** E-mails of the people who are already students, to tell them from the new ones. */ existing: string[]; /** The students this import creates: the list shows them as Invited. */ onImported: (added: Student[]) => void }) {
   const { coach } = useCoach()
   const [step, setStep] = useState(0)
@@ -75,11 +75,13 @@ export function ImportDialog({ open, onOpenChange, existing, onImported }: { ope
     setTimeout(reset, 200)
   }
   const done = () => {
-    const people: { name: string; email: string; group?: string }[] =
+    // A Tier column is read by name; the sample's own plans map Basic to the first tier and Pro to the second. No match falls back to the first tier.
+    const tierOf = (v?: string) => sold.find((t) => t.name.toLowerCase() === v?.toLowerCase())?.id ?? (v === "Pro" ? sold[1]?.id : v === "Basic" ? sold[0]?.id : undefined) ?? tier
+    const people: { name: string; email: string; group?: string; tier?: string }[] =
       mode === "csv"
-        ? SAMPLE_ROWS.map((r) => ({ name: r[map.indexOf("Name")] ?? r[0]!, email: r[map.indexOf("E-mail")]!, group: map.includes("Group") && r[map.indexOf("Group")] !== "—" ? r[map.indexOf("Group")] : undefined }))
-        : addresses.map((email) => ({ name: nameFrom(email), email, group: group || undefined }))
-    const added = people.map((p, i) => toStudent(p, tier, `${Date.now().toString(36)}${i}`)).filter((st) => !existing.some((e) => e.toLowerCase() === st.email.toLowerCase()))
+        ? SAMPLE_ROWS.map((r) => ({ name: r[map.indexOf("Name")] ?? r[0]!, email: r[map.indexOf("E-mail")]!, group: map.includes("Group") && r[map.indexOf("Group")] !== "—" ? r[map.indexOf("Group")] : undefined, tier: map.includes("Tier") ? tierOf(r[map.indexOf("Tier")]) : tier }))
+        : addresses.map((email) => ({ name: nameFrom(email), email, group: group || undefined, tier }))
+    const added = people.map((p, i) => toStudent(p, p.tier ?? tier, `${Date.now().toString(36)}${i}`)).filter((st) => !existing.some((e) => e.toLowerCase() === st.email.toLowerCase()))
     onImported(added)
     setImported(added.length)
     toast(`${added.length} ${added.length === 1 ? "student" : "students"} imported`, { description: invite ? "Invite e-mails are on their way." : "They're waiting as “Invited”." })
@@ -133,7 +135,7 @@ export function ImportDialog({ open, onOpenChange, existing, onImported }: { ope
         <div className="flex flex-col gap-4">
           <div role="radiogroup" aria-label="Where do they come from?" className="grid gap-2 sm:grid-cols-3">
             {MODES.map((m) => (
-              <OptionCard key={m.id} checked={mode === m.id} onSelect={() => setMode(m.id)} title={m.title} description={m.description} />
+              <OptionCard key={m.id} side="right" checked={mode === m.id} onSelect={() => setMode(m.id)} title={m.title} description={m.description} />
             ))}
           </div>
 
@@ -161,7 +163,7 @@ export function ImportDialog({ open, onOpenChange, existing, onImported }: { ope
               <div className="flex gap-2">
                 <input readOnly aria-label="Invite link" value={`https://${coach.slug}.traderhub.io/join/${coach.tiers[0]?.id ?? "free"}-x8k2`} className={cn(adminControl, "h-11 min-w-0 flex-1 truncate")} />
                 <AdminButton hierarchy="secondary" size="xl" onClick={() => toast("Link copied")}>
-                  <Link2 /> Copy
+                  Copy <Link2 />
                 </AdminButton>
               </div>
               <p className="t-caption text-a-text-2">Share it in Discord or on socials. People who join get the first tier, {coach.tiers[0]?.name}.</p>

@@ -8,7 +8,7 @@ import { ANNOUNCEMENTS } from "@/lib/data/people"
 import { PageHeader, useCommunityData } from "../kit"
 import { SetupTip, useWizardCommunity } from "../setup-checklist"
 import { AdminButton, AdminTabs } from "../ui"
-import { Announcement, DEFAULT_DISCORD, NO_DISCORD, NO_ANNOUNCEMENTS } from "./community-parts"
+import { Announcement, DEFAULT_AUTO, DEFAULT_DISCORD, NO_DISCORD, NO_ANNOUNCEMENTS } from "./community-parts"
 import { AnnouncementsTab, AnnouncementDrawer } from "./community-announcements"
 import { SpacesTab, SpaceDialog } from "./community-spaces"
 import { DiscordTab, DiscordMark } from "./community-discord"
@@ -33,6 +33,7 @@ export function CommunityAdmin() {
   const [spaces, setSpaces] = useCommunityData<Space[]>(coach.slug, "spaces", DEFAULT_SPACES)
   const [rules, setRules] = useCommunityData<string[]>(coach.slug, "rules", DEFAULT_RULES)
   const [d, setD] = useCommunityData(coach.slug, "discord", useWizardCommunity(coach.slug) ? NO_DISCORD : DEFAULT_DISCORD)
+  const [auto, setAuto] = useCommunityData<Record<string, boolean>>(coach.slug, "auto-posts", DEFAULT_AUTO)
   const [tab, setTab] = useState<Tab>("announcements")
   const [composing, setComposing] = useState(false)
   const [editing, setEditing] = useState<Space | "new" | null>(null)
@@ -44,9 +45,9 @@ export function CommunityAdmin() {
         text="Announcements, spaces, Discord and moderation"
         actions={
           tab === "spaces" ? (
-            <AdminButton onClick={() => setEditing("new")}><Plus /> New space</AdminButton>
+            <AdminButton onClick={() => setEditing("new")}>New space <Plus /></AdminButton>
           ) : tab === "moderation" ? null : (
-            <AdminButton hierarchy={tab === "discord" && !d.connected ? "secondary" : "primary"} onClick={() => setComposing(true)}><Plus /> New announcement</AdminButton>
+            <AdminButton hierarchy={tab === "discord" && !d.connected ? "secondary" : "primary"} onClick={() => setComposing(true)}>New announcement <Plus /></AdminButton>
           )
         }
       />
@@ -54,13 +55,13 @@ export function CommunityAdmin() {
       <AdminTabs label="Community" tabs={TABS} value={tab} onChange={setTab} className="self-start" />
 
       <TabPanel value={tab} order={TABS.map((t) => t.id)}>
-      {tab === "announcements" && <AnnouncementsTab list={list} setList={setList} d={d} setD={setD} />}
+      {tab === "announcements" && <AnnouncementsTab list={list} setList={setList} auto={auto} setAuto={setAuto} />}
       {tab === "spaces" && <SpacesTab spaces={spaces} setSpaces={setSpaces} rules={rules} setRules={setRules} onEdit={setEditing} />}
       {tab === "discord" && <DiscordTab d={d} setD={setD} />}
       {tab === "moderation" && <ModerationTab slug={coach.slug} />}
       </TabPanel>
 
-      <AnnouncementDrawer open={composing} onOpenChange={setComposing} onPost={(a) => setList((l) => [{ ...a, space: spaces[0]?.id }, ...l])} />
+      <AnnouncementDrawer open={composing} onOpenChange={setComposing} spaces={spaces} discordConnected={d.connected} onOpenDiscord={() => (setComposing(false), setTab("discord"))} onPost={(a) => setList((l) => [a, ...l])} />
       <SpaceDialog space={editing} onClose={() => setEditing(null)} onSave={(s) => setSpaces((l) => (l.some((x) => x.id === s.id) ? l.map((x) => (x.id === s.id ? s : x)) : [...l, s]))} />
     </div>
   )

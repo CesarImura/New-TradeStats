@@ -36,7 +36,7 @@ export default function KitGallery() {
   const [filter, setFilter] = useState("all")
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-10">
-      <AdminPageHeader title="Kit" subtitle="Admin components in their states." actions={<AdminButton><Plus /> Action</AdminButton>} />
+      <AdminPageHeader title="Kit" subtitle="Admin components in their states." actions={<AdminButton>Action <Plus /></AdminButton>} />
       <Block title="Button · hierarchy × size, default and disabled, icon only">
         {HIER.map((h) => (
           <div key={h} className="grid gap-2" data-hier={h}>

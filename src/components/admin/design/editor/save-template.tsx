@@ -67,7 +67,7 @@ export function SaveTemplateDialog({ coach, theme, open, onOpenChange }: { coach
       open={open}
       onOpenChange={onOpenChange}
       title="Save as template"
-      subtitle="Prototype only. Replaces a starting template with the design you see here, unpublished changes included."
+      subtitle="Team only. Replaces a starting template with the design you see here, unpublished changes included."
       footer={
         <>
           <AdminButton hierarchy="secondary" onClick={() => onOpenChange(false)}>
@@ -99,11 +99,11 @@ export function SaveTemplateDialog({ coach, theme, open, onOpenChange }: { coach
           </div>
           <div className="grid gap-2">
             <Label htmlFor="tpl-name">Name</Label>
-            <Input id="tpl-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            <Input id="tpl-name" autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="tpl-blurb">One line about it</Label>
-            <Textarea id="tpl-blurb" rows={2} value={blurb} onChange={(e) => setBlurb(e.target.value)} />
+            <Textarea id="tpl-blurb" rows={2} maxLength={140} value={blurb} onChange={(e) => setBlurb(e.target.value)} />
           </div>
           <Callout>
             <span className="font-medium text-foreground">Saved:</span> the look (colours, light or dark, fonts, corners, cards, depth, spacing, background, widget styles)

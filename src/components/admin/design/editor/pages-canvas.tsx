@@ -12,6 +12,7 @@ import { resolveCoach } from "@/lib/theme/resolve"
 import { cn } from "@/lib/utils"
 import { EditorBar, useDraftEditor } from "./editor-shell"
 import { canvasDots } from "./canvas-bg"
+import { useFocusOnceShown } from "./use-focus-once-shown"
 
 /** Every page is laid out at real desktop width on the canvas; its height is its own (FRAME.h until measured, never below MIN_H). */
 const FRAME = { w: 1280, h: 820 }
@@ -121,6 +122,12 @@ export function PagesCanvas() {
   }
 
   const view = useRef<HTMLDivElement>(null)
+  // The screen covers the Admin: the keyboard starts here, not behind it.
+  const screen = useRef<HTMLDivElement>(null)
+  useFocusOnceShown(screen)
+  const back = useRef<HTMLButtonElement>(null)
+  /** The page to give the keyboard back to when "all pages" returns. */
+  const opened = useRef<number | null>(null)
   const [cam, setCam] = useState<Cam>({ x: 0, y: 0, z: 0.2 })
   const [animate, setAnimate] = useState(false)
   const [focus, setFocus] = useState<number | null>(null)
@@ -152,6 +159,9 @@ export function PagesCanvas() {
   const fitted = useRef(false)
 
   const fitAll = useCallback(() => {
+    const was = opened.current
+    opened.current = null
+    if (was !== null) requestAnimationFrame(() => view.current?.querySelector<HTMLElement>(`[data-page="${was}"]`)?.focus({ preventScroll: true }))
     fitted.current = true
     setFocus(null)
     fitBox({ x: 0, y: -60, w: worldRef.current.w, h: worldRef.current.h + 60 }, 64)
@@ -159,6 +169,8 @@ export function PagesCanvas() {
 
   const open = (i: number) => {
     fitted.current = false
+    opened.current = i
+    requestAnimationFrame(() => back.current?.focus({ preventScroll: true }))
     setFocus(i)
     fitBox({ x: pages[i].x, y: pages[i].y, w: FRAME.w, h: pages[i].h }, 24, 56)
   }
@@ -262,7 +274,7 @@ export function PagesCanvas() {
 
   return (
     // A screen of its own over the admin, like the Design workspace: the same bar, the same colours.
-    <div role="dialog" aria-modal aria-label="All pages" className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-a-page font-[family-name:var(--admin-font-family-primary)] [--background:var(--admin-color-bg-page)] [--border:var(--admin-color-border-default)] [--ring:var(--admin-color-border-focus)]">
+    <div ref={screen} tabIndex={-1} role="dialog" aria-modal aria-label="All pages" className="outline-none fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-a-page font-[family-name:var(--admin-font-family-primary)] [--background:var(--admin-color-bg-page)] [--border:var(--admin-color-border-default)] [--ring:var(--admin-color-border-focus)]">
       <EditorBar
         slug={slug}
         title="All pages"
@@ -305,23 +317,35 @@ export function PagesCanvas() {
             const on = focus === i
             return (
               <div key={p.id} className="absolute" style={{ left: p.x, top: p.y, width: FRAME.w, height: p.h }}>
-                {/* The label keeps a readable size at any zoom. */}
+                {/* The label keeps a readable size at any zoom; zoomed out so far that it would sit on the page above, it goes. */}
                 <div
+                  hidden={GAP.y * cam.z < 24}
                   className={cn(
-                    "absolute bottom-full left-0 flex origin-bottom-left items-center gap-1.5 pb-2 t-body-m whitespace-nowrap",
+                    "absolute bottom-full left-0 flex [&[hidden]]:hidden origin-bottom-left items-center gap-1.5 overflow-hidden pb-2 t-body-m whitespace-nowrap",
                     on ? "text-foreground" : "text-muted-foreground",
                   )}
-                  style={{ transform: `scale(${1 / cam.z})` }}
+                  // Never wider than its page on screen, so labels don't run into each other when zoomed out.
+                  style={{ transform: `scale(${1 / cam.z})`, maxWidth: FRAME.w * cam.z }}
                 >
-                  <Icon className="size-3.5" />
-                  <span className="font-medium text-foreground">{p.label}</span>
-                  {p.id !== "home" && <span className="t-caption">{p.href.replace(`/c/${slug}`, "")}</span>}
-                  {p.id === "home" && <span className="rounded bg-foreground/8 px-1.5 py-0.5 t-caption">Widgets</span>}
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="truncate font-medium text-foreground">{p.label}</span>
+                  {p.id !== "home" && FRAME.w * cam.z >= 220 && <span className="t-caption">{p.href.replace(`/c/${slug}`, "")}</span>}
+                  {p.id === "home" && FRAME.w * cam.z >= 220 && <span className="rounded bg-foreground/8 px-1.5 py-0.5 t-caption">Widgets</span>}
                 </div>
                 <div
                   data-page={i}
+                  // By keyboard: Tab to a page, Enter or Space opens it, Esc comes back.
+                  role={on ? undefined : "button"}
+                  tabIndex={on ? -1 : 0}
+                  aria-label={on ? undefined : `Open ${p.label}`}
+                  onKeyDown={(e) => {
+                    if (on || e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+                    e.preventDefault()
+                    open(i)
+                  }}
+                  style={{ "--focus-ring": `${3 / cam.z}px` } as React.CSSProperties}
                   className={cn(
-                    "size-full overflow-hidden rounded-[18px] bg-background ring-1 ring-a-border transition-[box-shadow]",
+                    "size-full overflow-hidden rounded-[18px] bg-background ring-1 ring-a-border outline-none transition-[box-shadow] focus-visible:ring-[length:var(--focus-ring)] focus-visible:ring-a-border-focus",
                     !on && "hover:ring-[6px] hover:ring-primary/50",
                   )}
                 >
@@ -353,7 +377,7 @@ export function PagesCanvas() {
             className="absolute inset-x-0 top-0 flex items-center gap-2 border-b bg-background/85 px-3 py-2 backdrop-blur"
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <Button variant="ghost" size="sm" onClick={fitAll}>
+            <Button ref={back} variant="ghost" size="sm" onClick={fitAll}>
               <ArrowLeft /> All pages
             </Button>
             <span className="t-body-l-medium">{focused.label}</span>
@@ -366,7 +390,7 @@ export function PagesCanvas() {
               ))}
             </div>
             <Button size="sm" nativeButton={false} render={<Link href={`/admin/${slug}/design?mode=arrange&panel=pages&page=${focused.id}`} />}>
-              <LayoutGrid /> Edit widgets
+              Edit widgets <LayoutGrid />
             </Button>
           </div>
         )}
@@ -374,7 +398,7 @@ export function PagesCanvas() {
         {/* Zoom controls, bottom centre like the editor's canvas bar (the prototype switcher sits bottom left) */}
         <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-3" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm" onPointerDown={(e) => e.stopPropagation()}>
-            <Button variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
+            <Button variant="ghost" size="icon-sm" aria-label="Zoom out" disabled={cam.z <= MIN_Z} onClick={() => zoomBy(1 / 1.25)}>
               <Minus />
             </Button>
             <button
@@ -384,7 +408,7 @@ export function PagesCanvas() {
             >
               {Math.round(cam.z * 100)}%
             </button>
-            <Button variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>
+            <Button variant="ghost" size="icon-sm" aria-label="Zoom in" disabled={cam.z >= MAX_Z} onClick={() => zoomBy(1.25)}>
               <Plus />
             </Button>
             <Button variant="ghost" size="icon-sm" aria-label="Show all pages" title="Show all pages" onClick={fitAll}>
@@ -392,7 +416,7 @@ export function PagesCanvas() {
             </Button>
           </div>
           {!focused && (
-            <p className="pointer-events-none hidden t-caption whitespace-nowrap text-muted-foreground xl:block">
+            <p className="pointer-events-none hidden rounded-a-md bg-a-panel px-2 py-1 t-caption whitespace-nowrap text-muted-foreground xl:block">
               Drag to move · Pinch or ⌘ + scroll to zoom · Click a page to open it
             </p>
           )}
