@@ -39,7 +39,7 @@ export type OnboardingSettings = {
 
 export const ONBOARDING_DEFAULTS: OnboardingSettings = {
   video: true,
-  message: "Welcome! Start with the first lesson of Foundations, then book your first live session.",
+  message: "Start with the first lesson of Foundations, then book your first live session.",
   questions: { nickname: true, experience: true, markets: true, goal: true, broker: false },
   discord: true,
   tour: true,

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Check, Download, Lock, Search } from "@/components/icons"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { OwnTitle } from "@/components/student/own-title"
 import { UnlockDialog } from "@/components/student/unlock-dialog"
@@ -10,14 +10,16 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Chip } from "@/components/widgets/parts/anatomy"
-import { series } from "@/components/widgets/parts/tokens"
-import { Cover, EDGE_TOP } from "@/components/widgets/parts/shared"
-import { useAccess, useViewerTier } from "@/lib/data/access"
+import { FileArt } from "@/components/art/course-art"
+import { EDGE_TOP } from "@/components/widgets/parts/shared"
+import { useAccess, useTiers, useViewerTier } from "@/lib/data/access"
 import {
   DOWNLOAD_CATEGORIES,
   canDownload,
   categoryLabel,
   isRecent,
+  hasCurrent,
+  hasOlder,
   markDownloaded,
   shortDate,
   useDownloaded,
@@ -32,20 +34,21 @@ export function StudentDownloads({ props = {} }: { props?: Record<string, string
   const items = useDownloads(coach)
   const done = useDownloaded(coach.slug)
   const tier = useViewerTier(coach)
+  const order = useTiers(coach).map((t) => t.id)
   const access = useAccess(coach.slug)
   const [category, setCategory] = useState("all")
   const [q, setQ] = useState("")
   const [locked, setLocked] = useState<DownloadItem | null>(null)
 
   // The coach decides whether files for other tiers show locked (as an upsell) or not at all.
-  const visible = items.filter((d) => access.locked === "show" || canDownload(d, tier))
+  const visible = items.filter((d) => access.locked === "show" || canDownload(d, tier, order))
   const categories = DOWNLOAD_CATEGORIES.filter((c) => visible.some((d) => d.category === c.id))
   const query = q.trim().toLowerCase()
   const shown = visible.filter((d) => (category === "all" || d.category === category) && (!query || `${d.title} ${d.description} ${d.file.name}`.toLowerCase().includes(query)))
-  const fresh = visible.filter((d) => isRecent(d.updated) && canDownload(d, tier) && !done.includes(d.id))
+  const fresh = visible.filter((d) => isRecent(d.updated) && canDownload(d, tier, order) && !hasCurrent(done, d))
 
   const get = (d: DownloadItem) => {
-    markDownloaded(coach.slug, d.id)
+    markDownloaded(coach.slug, d)
     toast(`${d.file.name} downloaded`, { description: "In the real product the file saves to your device." })
   }
 
@@ -93,11 +96,28 @@ export function StudentDownloads({ props = {} }: { props?: Record<string, string
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-1 flex-wrap gap-2" role="radiogroup" aria-label="Category">
+            <div
+              className="flex flex-1 flex-wrap gap-2"
+              role="radiogroup"
+              aria-label="Category"
+              onKeyDown={(e) => {
+                // Radio behaviour: one Tab stop, arrows move and select.
+                const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0
+                if (!step) return
+                e.preventDefault()
+                const group = e.currentTarget
+                const ids = ["all", ...categories.map((c) => c.id)]
+                const next = ids[(ids.indexOf(category) + step + ids.length) % ids.length]
+                setCategory(next)
+                requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-cat="${next}"]`)?.focus())
+              }}
+            >
               {[{ id: "all", label: "Everything" }, ...categories].map((c) => (
                 <button
                   key={c.id}
                   role="radio"
+                  data-cat={c.id}
+                  tabIndex={category === c.id || (c.id === "all" && !categories.some((x) => x.id === category)) ? 0 : -1}
                   aria-checked={category === c.id}
                   onClick={() => setCategory(c.id)}
                   className={cn(
@@ -125,13 +145,14 @@ export function StudentDownloads({ props = {} }: { props?: Record<string, string
           ) : (
             <div className="grid gap-[var(--page-gap)] sm:grid-cols-2 xl:grid-cols-3">
               {shown.map((d) => {
-                const open = canDownload(d, tier)
-                const got = done.includes(d.id)
+                const open = canDownload(d, tier, order)
+                const got = hasCurrent(done, d)
+                const older = hasOlder(done, d)
                 const need = coach.tiers.find((t) => d.tiers.includes(t.id))
                 return (
                   <Card key={d.id} className="gap-0 overflow-hidden rounded-(--radius) p-0">
                     <div className={cn("relative", EDGE_TOP)}>
-                      <Cover color={series(d.cover ?? 0)} label={d.file.type} className="aspect-[16/7] rounded-none" />
+                      <FileArt item={d} className="aspect-[16/7]" />
                       {!open && (
                         <div className="absolute inset-0 grid place-items-center bg-black/45 text-white backdrop-blur-[1px]">
                           <Lock className="size-6" />
@@ -146,6 +167,8 @@ export function StudentDownloads({ props = {} }: { props?: Record<string, string
                             <Chip tone="neutral">
                               <Check className="mr-1 size-3" /> Downloaded
                             </Chip>
+                          ) : open && older ? (
+                            <Chip>Updated</Chip>
                           ) : open && isRecent(d.updated) ? (
                             <Chip>New</Chip>
                           ) : null}
@@ -163,7 +186,7 @@ export function StudentDownloads({ props = {} }: { props?: Record<string, string
                           </Button>
                         ) : (
                           <Button size="sm" variant="outline" onClick={() => setLocked(d)}>
-                            <Lock /> Unlock with {need?.name ?? "a higher tier"}
+                            <Lock /> See {need?.name ?? "a higher tier"}
                           </Button>
                         )}
                       </div>

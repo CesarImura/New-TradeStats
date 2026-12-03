@@ -3,14 +3,15 @@
 import Link from "next/link"
 import { ArrowRight, Download, Lock } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
-import { useAccess, useViewerTier } from "@/lib/data/access"
-import { canDownload, categoryLabel, isRecent, shortDate, useDownloaded, useDownloads, type DownloadItem } from "@/lib/data/downloads"
+import { useAccess, useTiers, useViewerTier } from "@/lib/data/access"
+import { canDownload, categoryLabel, hasCurrent, hasOlder, isRecent, shortDate, useDownloaded, useDownloads, type DownloadItem } from "@/lib/data/downloads"
 import { cn } from "@/lib/utils"
 import { useMore } from "../parts/frame"
-import { FX, GROW_ROWS, series, TYPE } from "../parts/tokens"
+import { FX, GROW_ROWS, TYPE } from "../parts/tokens"
 import { Drop, tileDrop } from "../parts/card"
 import { Chip, WCard } from "../parts/anatomy"
-import { Cover, WidgetEmpty, type WidgetProps } from "../parts/shared"
+import { FileArt } from "@/components/art/course-art"
+import { WidgetEmpty, type WidgetProps } from "../parts/shared"
 
 /** Latest downloads: list (title and date), tiles (a small cover each), row (one line with the newest file). */
 export function LatestDownloads({ variant = "list", props }: WidgetProps) {
@@ -18,11 +19,12 @@ export function LatestDownloads({ variant = "list", props }: WidgetProps) {
   const all = useDownloads(coach)
   const done = useDownloaded(coach.slug)
   const tier = useViewerTier(coach)
+  const order = useTiers(coach).map((t) => t.id)
   const access = useAccess(coach.slug)
   const more = useMore("standard")
   const detailed = useMore("detailed")
   const count = Number(props.count) || 3
-  const items = all.filter((d) => access.locked === "show" || canDownload(d, tier)).sort((a, b) => b.updated.localeCompare(a.updated))
+  const items = all.filter((d) => access.locked === "show" || canDownload(d, tier, order)).sort((a, b) => b.updated.localeCompare(a.updated))
   const shown = items.slice(0, count)
   const href = `${base}/downloads`
   const title = coach.wording.downloads
@@ -31,8 +33,8 @@ export function LatestDownloads({ variant = "list", props }: WidgetProps) {
     return <WidgetEmpty icon={Download} title="No files yet" text={`${coach.coachName}'s indicators, templates and checklists will show here.`} />
   }
 
-  const open = (d: DownloadItem) => canDownload(d, tier)
-  const badge = (d: DownloadItem) => (!open(d) ? <Lock className="size-3.5 shrink-0 text-muted-foreground" /> : isRecent(d.updated) && !done.includes(d.id) ? <Chip>New</Chip> : null)
+  const open = (d: DownloadItem) => canDownload(d, tier, order)
+  const badge = (d: DownloadItem) => (!open(d) ? <Lock className="size-3.5 shrink-0 text-muted-foreground" /> : hasOlder(done, d) ? <Chip>Updated</Chip> : isRecent(d.updated) && !hasCurrent(done, d) ? <Chip>New</Chip> : null)
   const all_ = (
     <Link href={href} className={cn("mt-auto flex w-fit shrink-0 items-center gap-1 text-[0.8125rem] font-medium", FX.text, FX.focus)}>
       All {items.length} files <ArrowRight className="size-3.5" />
@@ -59,7 +61,7 @@ export function LatestDownloads({ variant = "list", props }: WidgetProps) {
           {shown.map((d, i) => (
             <Drop key={d.id} level={tileDrop(i)}>
               <Link href={href} className={cn("relative flex min-h-0 flex-col gap-1.5 rounded-[min(var(--radius),8px)] border bg-card p-2", FX.tile, FX.focus)}>
-                <Cover color={series(d.cover ?? 0)} label={more ? d.file.type : undefined} className="min-h-10 flex-1" />
+                <FileArt item={d} format={more ? "card" : "mini"} className="min-h-10 flex-1 rounded-[min(var(--radius),8px)]" />
                 <span className="flex items-center gap-1.5">
                   <span className="line-clamp-2 min-w-0 flex-1 text-[0.8125rem] leading-5 font-medium">{d.title}</span>
                   {badge(d)}

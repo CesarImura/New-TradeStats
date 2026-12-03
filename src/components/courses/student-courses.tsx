@@ -45,8 +45,8 @@ const COLUMNS: Record<string, string> = {
 export function StudentCourses({ props = {} }: { props?: Record<string, string | boolean> } = {}) {
   const columns = COLUMNS[(props.columns as string) ?? "auto"] ?? COLUMNS.auto
   const card = (props.card as string) ?? "cover"
-  const { coach, base } = useCoach()
-  const catalog = useCatalog(coach)
+  const { coach, base, preview } = useCoach()
+  const catalog = useCatalog(coach, preview)
   const progress = useProgress(coach.slug)
   const tier = useStudentTier()
   const access = useAccess(coach.slug)
@@ -135,7 +135,7 @@ export function StudentCourses({ props = {} }: { props?: Record<string, string |
                 const needs = coach.tiers.find((t) => c.tiers.includes(t.id))
                 const body = (
                   <>
-                    {card !== "list" && <CourseCover course={c} locked={!open} edge={card === "side" ? "left" : "top"} className={card === "side" ? "aspect-[4/3] w-2/5 shrink-0 self-stretch" : "aspect-[16/8]"} />}
+                    {card !== "list" && <CourseCover course={c} locked={!open} format={card === "side" ? "wide" : "card"} edge={card === "side" ? "left" : "top"} className={card === "side" ? "aspect-[4/3] w-2/5 shrink-0 self-stretch" : "aspect-[16/8]"} />}
                     <div className="flex flex-1 flex-col gap-3 p-[calc(1rem*var(--density,1))]">
                       <div className="flex items-start justify-between gap-2">
                         <div className="grid gap-0.5">
@@ -212,7 +212,7 @@ function ResumeCard({ course, lessonId }: { course: Course; lessonId: string }) 
   if (!lesson) return null
   return (
     <div className="@container relative isolate overflow-hidden rounded-(--radius) text-white" style={{ boxShadow: "var(--card-shadow)" }}>
-      <CourseCover course={course} className="absolute inset-0 -z-10" />
+      <CourseCover course={course} format="wide" className="absolute inset-0 -z-10" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/60 via-black/35 to-transparent" />
       <div className="flex flex-col gap-4 p-[calc(1.5rem*var(--density,1))] @2xl:flex-row @2xl:items-end @2xl:justify-between">
         <div className="grid max-w-xl gap-1.5">

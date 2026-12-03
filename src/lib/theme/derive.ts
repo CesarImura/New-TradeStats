@@ -30,6 +30,14 @@ export type ResolvedColors = Palette & {
   invAccent: string
 }
 
+/**
+ * What the greys follow: the coach's choice, else the template's own colours, exactly as the Figma shows them (Terminal #050505 and
+ * #F4F4F5, Atelier cream #EFE9DC, Pulse navy #0E1226). Tinting them by the brand hue used to be the default: with an orange brand
+ * Pulse turned brown (dark) and pink (light), and a blue brand would turn the cream blue (Gustavo, 19/11: follow the Figma).
+ * "Brand" and "Grey" stay one click away in Style, Colours.
+ */
+export const greysFollow = (t: Pick<CoachTheme, "tint" | "template">): "brand" | "template" | "none" => t.tint ?? "template"
+
 export function resolveColors(t: CoachTheme): ResolvedColors {
   const base = t.palettes[t.mode]
   let p: Palette = t.highlight
@@ -39,7 +47,7 @@ export function resolveColors(t: CoachTheme): ResolvedColors {
   const own = tradingOf(t)
   if (own) p = { ...p, ...own }
   if (t.highlight) p = { ...p, highlightForeground: onColor(t.highlight) }
-  p = tintNeutrals(p, t.primary, t.tint ?? "brand")
+  p = tintNeutrals(p, t.primary, greysFollow(t))
   // One widget's own tone (widget-scope.tsx): its card, and the ladder, text and marks worked out on it.
   if (t.cardTone?.startsWith("#")) p = { ...p, card: t.cardTone }
   const ladder = surfaces(t, p)
@@ -94,7 +102,9 @@ function surfaces(t: CoachTheme, p0: Palette) {
   const hair = toward(card, p.foreground, (c) => contrast(c, card) >= step.line)
   const track = toward(panel, p.foreground, (c) => contrast(c, panel) >= step.line)
   const muted = flat(p.mutedForeground, card)
-  if (muted && [panel, card, p.background].some((s) => contrast(p.mutedForeground, s, card) < 4.5)) p.mutedForeground = readableOn(muted, [panel, card, p.background], 4.5)
+  // Secondary text also sits on the muted surface (tab lists, count dots, badges): measured 24/11 at 4.2:1 on Atelier light without it.
+  const surfaces = [panel, card, p.background, ...(hex(p.muted) ? [p.muted] : [])]
+  if (muted && surfaces.some((s) => contrast(p.mutedForeground, s, card) < 4.5)) p.mutedForeground = readableOn(muted, surfaces, 4.5)
   const invBg = p.foreground
   const invFg = card
   return { palette: p, extra: { panel, track, hair, invBg, invFg, invAccent: readableOn(t.primary, [invBg], 3) } }

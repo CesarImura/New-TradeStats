@@ -16,6 +16,7 @@ import { ChipMore, FitChips, useBrokenImage } from "../parts/bits"
 import { MediaCard } from "../parts/layouts"
 import { Featured } from "./featured"
 import { Cover, type WidgetProps } from "../parts/shared"
+import { NOW as PROTOTYPE_NOW } from "@/lib/data/schedule"
 
 // The coach's own content: pictures, buttons, embeds and a hero. These are the
 // coach's words, not student data, so they show their sample in the empty data
@@ -455,14 +456,14 @@ export function Links({ variant = "list", props }: WidgetProps) {
 
 // ---------- Countdown
 
-/** The prototype's today is 12 Oct 2026: the sample counts down to 22 Oct 2026, 09:00. */
-const SAMPLE_DATE = new Date(2026, 9, 22, 9, 0, 0)
+/** The sample counts down to 20 Nov 2025, 09:00, on the prototype's clock (see `nowSecond`). */
+const SAMPLE_DATE = new Date(2025, 10, 20, 9, 0, 0)
 
 /** The coach's date; none typed yet is the sample, and one no browser can read is null (never a made-up "Started"). */
 function parseDate(raw: unknown): Date | null {
   const v = String(raw ?? "").trim()
   if (!v) return SAMPLE_DATE
-  // "2026-11-01 09:00" is not a format every browser reads: make it ISO (local time).
+  // "2025-11-30 09:00" is not a format every browser reads: make it ISO (local time).
   const d = new Date(/^\d{4}-\d{2}-\d{2} \d/.test(v) ? v.replace(" ", "T") : v)
   return Number.isNaN(d.getTime()) ? null : d
 }
@@ -474,7 +475,9 @@ const tick = (cb: () => void) => {
   const t = setInterval(cb, 1000)
   return () => clearInterval(t)
 }
-const nowSecond = () => Math.floor(Date.now() / 1000) * 1000
+/** The prototype's clock: it starts at NOW (Wed 12 Nov 2025, 10:23) when the page opens and then runs in real seconds, so a countdown never reads "started" because of the real date. */
+const OPENED_AT = Date.now()
+const nowSecond = () => Math.floor((PROTOTYPE_NOW.getTime() + (Date.now() - OPENED_AT)) / 1000) * 1000
 
 /** Ticks once a second. Before the page is on the client, 0 (so server and client render the same). */
 function useCountdown(raw: unknown) {
@@ -556,7 +559,10 @@ export function Countdown({ variant = "big", props }: WidgetProps) {
           )}
         </Drop>
         {c.unset ? <span className={cn(TYPE.value, "text-muted-foreground")}>{UNSET}</span> : c.over ? <span className={TYPE.value}>Started</span> : <Figures c={c} size="md" />}
-        <div className="mt-auto flex min-w-0">{button}</div>
+        {/* The foot gives way last when the card is too short (Drop 1), so the button is never cut in half. */}
+        <Drop level={1}>
+          <div className="mt-auto flex min-w-0">{button}</div>
+        </Drop>
       </WCard>
     )
   }

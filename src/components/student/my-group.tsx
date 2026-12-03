@@ -6,9 +6,10 @@ import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { fmtDate, groupOpening, useAccess, useViewerGroup } from "@/lib/data/access"
 import { studentCourses, useCatalog } from "@/lib/data/learning"
+import { TODAY_ISO } from "@/lib/data/schedule"
 import { cn } from "@/lib/utils"
 
-const TODAY = "2026-10-12"
+const TODAY = TODAY_ISO
 
 /** STU-31: the student's cohort: dates, who's in it, and what opens when. */
 export function MyGroup() {

@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "@/lib/toast"
 import { WidgetEmpty } from "../parts/shared"
 import { Link2 } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
@@ -17,7 +18,7 @@ export const TRACK = "color-mix(in oklab, var(--foreground) 12%, transparent)"
 
 export function ConnectBroker() {
   const { coach } = useCoach()
-  return <WidgetEmpty icon={Link2} title="Connect your broker" text={`Trades sync into your ${coach.wording.journal.toLowerCase()} automatically.`} action={<Button size="sm">Connect</Button>} />
+  return <WidgetEmpty icon={Link2} title="Connect your broker" text={`Trades sync into your ${coach.wording.journal.toLowerCase()} automatically.`} action={<Button size="sm" onClick={() => toast("Broker sync is coming soon")}>Connect</Button>} />
 }
 
 /** A small label over a figure: used in the Edge strip. */

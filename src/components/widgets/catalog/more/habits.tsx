@@ -170,7 +170,7 @@ export function TradingStreak({ variant = "month" }: WidgetProps) {
   // Where the current streak starts: after the last broken day.
   const runStart = MONTH.lastIndexOf(false) + 1
   return (
-    <WCard icon={Flame} title="Trading streak" meta="October · rules kept" chip={<Chip>{`${run} in a row`}</Chip>} bodyClassName={SPLIT}>
+    <WCard icon={Flame} title="Trading streak" meta="Last 4 weeks · rules kept" chip={<Chip>{`${run} in a row`}</Chip>} bodyClassName={SPLIT}>
       {/* In a cell that sets the height the month takes it: four week rows share the height, and the width is held to keep the days square. Elsewhere it stays 18rem at most, so square days never outgrow the card. */}
       <div
         data-main

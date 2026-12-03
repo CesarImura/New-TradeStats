@@ -1,9 +1,11 @@
 "use client"
 
+import { resolveColors } from "@/lib/theme/derive"
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { ArrowRight, ChevronDown, ExternalLink, Lock, MessageCircle, NotebookPen, Pin, Plus, Search, Sparkles, X } from "@/components/icons"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { useCommunityData } from "@/components/admin/kit"
 import { TradingViewChart } from "@/components/charts/tradingview"
 import { useCoach } from "@/components/coach/coach-provider"
@@ -12,8 +14,9 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { allTrades, useFeedback } from "@/lib/data/feedback"
-import { COACH_CHARTS, chartDefaults, fmtPnl, fmtPrice, fmtR, MARKETS, tvSymbol, type ChartSettings, type CoachChart, type Market } from "@/lib/data/trades"
+import { COACH_CHARTS, chartDefaults, fmtPnl, fmtPrice, fmtR, MARKETS, sideLabel, tvSymbol, type ChartSettings, type CoachChart, type Market } from "@/lib/data/trades"
 import { useStored } from "@/lib/prototype-store"
+import { featureTiers, useAccess, useTiers } from "@/lib/data/access"
 import { cn } from "@/lib/utils"
 import { OwnTitle } from "@/components/student/own-title"
 
@@ -50,30 +53,35 @@ export function StudentCharts({ props = {} }: { props?: Record<string, string | 
   const [planId, setPlanId] = useState<string | null | undefined>(undefined)
   const [own, setOwn] = useState<Sym | null>(null)
 
-  const allowed = s.tiers.length === 0 || s.tiers.includes(tier)
+  // Who opens Charts is set in Sales → Access. The coach's Design preview (the frame, and the builder inside the admin) always shows it open.
+  // The builder draws the page with a student base, so the address is what says "inside the admin".
+  const inAdmin = usePathname().startsWith("/admin/")
+  const tiers = useTiers(coach)
+  const chartTiers = featureTiers(useAccess(coach.slug), tiers, "charts")
+  const allowed = preview || inAdmin || chartTiers.includes(tier)
   const hasTier = (c: CoachChart) => c.tiers.length === 0 || c.tiers.includes(tier)
   const plans = shared.filter((c) => !c.archived).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
   const firstOpen = plans.find(hasTier)
   const plan = planId === undefined ? firstOpen : planId === null ? undefined : plans.find((c) => c.id === planId && hasTier(c))
   const symbol: Sym = plan?.symbol ?? own ?? s.watchlist[0] ?? { tv: "CAPITALCOM:US100", name: "NQ" }
   const dark = theme.mode === "dark"
-  const bg = theme.palettes[theme.mode].card
+  const bg = resolveColors(theme).card
 
   const tierName = (c: CoachChart) => coach.tiers.find((t) => c.tiers.includes(t.id))?.name ?? "a higher plan"
   const upgrade = (name?: string) => toast(`Upgrade to ${name}`, { description: "Opens the plan change with the price difference." })
 
   if (!allowed) {
-    const needed = coach.tiers.find((t) => s.tiers.includes(t.id))
+    const needed = tiers.find((t) => chartTiers.includes(t.id))
     return (
       <div className="flex flex-col page-gap">
         <OwnTitle><h1 className="text-3xl leading-tight md:text-4xl">{coach.wording.charts}</h1></OwnTitle>
         <div className="grid place-items-center gap-3 rounded-(--radius) border border-dashed px-6 py-16 text-center">
           <Lock className="size-7 text-muted-foreground" />
           <p className="font-medium">
-            {coach.wording.charts} is part of {needed?.name}
+            {needed ? `${coach.wording.charts} is part of ${needed.name}` : `${coach.wording.charts} isn't part of any plan yet`}
           </p>
           <p className="max-w-sm text-sm text-muted-foreground">Full charts, {coach.coachName}&apos;s watchlist and marked-up levels every week.</p>
-          <Button onClick={() => upgrade(needed?.name)}>Upgrade to {needed?.name}</Button>
+          {needed && <Button onClick={() => upgrade(needed.name)}>Upgrade to {needed.name}</Button>}
         </div>
       </div>
     )
@@ -240,7 +248,7 @@ function MyTrades({ symbol, store }: { symbol: Sym; store: ReturnType<typeof use
             <li key={t.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-xs tabular-nums max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-0.5">
               <span className="text-muted-foreground">{t.date}</span>
               <span className="truncate">
-                <span className="text-muted-foreground">{t.side}</span> {fmtPrice(t.entry)} → {fmtPrice(t.exit)}
+                <span className="text-muted-foreground">{sideLabel(t.side)}</span> {fmtPrice(t.entry)} → {fmtPrice(t.exit)}
               </span>
               <span className={cn("text-right max-sm:col-start-2 max-sm:text-left", t.pnl >= 0 ? "text-profit" : "text-loss")}>
                 {fmtR(t.r)} · {fmtPnl(t.pnl)}

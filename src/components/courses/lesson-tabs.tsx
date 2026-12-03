@@ -2,12 +2,13 @@
 
 import { useState } from "react"
 import { Check, FileDown, Trash2 } from "@/components/icons"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { fmtTime, uid, updateProgress, useProgress, type Lesson } from "@/lib/data/learning"
+import { useLivestreams } from "@/lib/data/livestreams"
 import { cn } from "@/lib/utils"
 import { AiMark } from "./shared"
 import { seek, toSec } from "./lesson-utils"
@@ -19,6 +20,9 @@ export function LessonTabs({ lesson, time }: { lesson: Lesson; time: number }) {
   const progress = useProgress(coach.slug)
   const notes = progress.notes[lesson.id] ?? []
   const [draft, setDraft] = useState("")
+  // Chat replay: the chat of the livestream this recording came from.
+  const streams = useLivestreams(coach)
+  const chat = lesson.chatReplay ? (streams.find((s) => s.id === lesson.streamId)?.chat ?? []) : []
 
   const addNote = () => {
     if (!draft.trim()) return
@@ -34,6 +38,7 @@ export function LessonTabs({ lesson, time }: { lesson: Lesson; time: number }) {
     { id: "chapters", label: "Chapters", n: lesson.chapters.length, show: lesson.chapters.length > 0 },
     { id: "transcript", label: "Transcript", show: !!lesson.transcript?.length },
     { id: "downloads", label: "Downloads", n: lesson.downloads.length, show: lesson.downloads.length > 0 },
+    { id: "chat", label: "Chat replay", n: chat.length, show: !!lesson.chatReplay },
     { id: "notes", label: "My notes", n: notes.length, show: true },
   ].filter((t) => t.show)
 
@@ -41,9 +46,10 @@ export function LessonTabs({ lesson, time }: { lesson: Lesson; time: number }) {
     <Tabs defaultValue="overview" className="gap-4">
       <TabsList className="max-w-full justify-start overflow-x-auto">
         {tabs.map((t) => (
-          <TabsTrigger key={t.id} value={t.id}>
+          // The tab names sit on a tinted bar: the muted grey is under 4.5:1 there in Terminal light, so the closed tabs use the text colour a notch softer.
+          <TabsTrigger key={t.id} value={t.id} className="text-foreground/75 data-active:text-foreground">
             {t.label}
-            {t.n ? <span className="text-muted-foreground tabular-nums">{t.n}</span> : null}
+            {t.n ? <span className="tabular-nums opacity-80">{t.n}</span> : null}
           </TabsTrigger>
         ))}
       </TabsList>
@@ -108,6 +114,21 @@ export function LessonTabs({ lesson, time }: { lesson: Lesson; time: number }) {
             )
           })}
         </div>
+      </TabsContent>
+
+      <TabsContent value="chat">
+        {chat.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody wrote in the chat during this livestream.</p>
+        ) : (
+          <div className="grid gap-1.5">
+            {chat.map((m) => (
+              <p key={m.id} className="flex gap-2 rounded-[var(--r-inner)] px-3 py-1.5 text-sm">
+                <span className={cn("shrink-0 font-medium", m.coach && "text-primary")}>{m.who}</span>
+                <span className="min-w-0 text-muted-foreground">{m.text}</span>
+              </p>
+            ))}
+          </div>
+        )}
       </TabsContent>
 
       <TabsContent value="downloads">

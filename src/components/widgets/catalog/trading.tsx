@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "@/lib/toast"
 import { useState } from "react"
 import { Link2, ShieldAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
@@ -17,7 +18,7 @@ const euro = (n: number) => `€${Math.round(n).toLocaleString("en")}`
 const neg = (n: number) => `−€${Math.abs(Math.round(n)).toLocaleString("en")}`
 
 function ConnectBroker() {
-  return <WidgetEmpty icon={Link2} title="Connect your broker" text="This fills in from your own trades." action={<Button size="sm">Connect</Button>} />
+  return <WidgetEmpty icon={Link2} title="Connect your broker" text="This fills in from your own trades." action={<Button size="sm" onClick={() => toast("Broker sync is coming soon")}>Connect</Button>} />
 }
 
 // ---------- Risk limits (drawdown)

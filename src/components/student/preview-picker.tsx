@@ -81,13 +81,13 @@ export function PreviewPicker() {
     document.addEventListener("pointermove", move, opts)
     document.documentElement.addEventListener("pointerleave", leave)
     document.addEventListener("click", click, opts)
-    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "contextmenu", "submit"]) document.addEventListener(t, block, opts)
+    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "auxclick", "contextmenu", "dragstart", "submit"]) document.addEventListener(t, block, opts)
     document.documentElement.style.cursor = "pointer"
     return () => {
       document.removeEventListener("pointermove", move, opts)
       document.documentElement.removeEventListener("pointerleave", leave)
       document.removeEventListener("click", click, opts)
-      for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "contextmenu", "submit"]) document.removeEventListener(t, block, opts)
+      for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "auxclick", "contextmenu", "dragstart", "submit"]) document.removeEventListener(t, block, opts)
       document.documentElement.style.cursor = ""
     }
   }, [on])

@@ -4,6 +4,7 @@ import { useCoach } from "@/components/coach/coach-provider"
 import { useViewerTier } from "@/lib/data/access"
 import { canAccess, courseStats, openLessons, resumeLesson, studentCourses, useCatalog, useProgress } from "@/lib/data/learning"
 import { categoryLabel, isRecent, useDownloads } from "@/lib/data/downloads"
+import { placeOf, picFor, type Fit, type Focus, type Pic, type Place } from "@/lib/data/art"
 import { webUrl } from "./brand"
 import { inWords, useEmpty, type WidgetProps } from "../parts/shared"
 
@@ -35,6 +36,11 @@ export type MediaItem = {
   /** A small line above the title ("No. 01"). */
   kicker?: string
   picture?: string
+  /** How `picture` sits and what to keep when it is cropped (from the course's cover, the lesson's thumbnail or the file's picture). */
+  pictureFit?: Fit
+  pictureFocus?: Partial<Focus>
+  /** The coach's own pictures for what this card points at, by place: Horizontal for wide shapes, Vertical for portrait and square (Content v2). Used when `picture` is empty. */
+  pics?: Partial<Record<Place, Pic>>
   /** The button's words, when the coach wrote one. */
   button?: string
   /** Short facts ("12 lessons", "1 h 54 min"). */
@@ -119,6 +125,7 @@ export function applyEntries(base: MediaItem[], entries: MediaEntry[] | null, pr
       fresh: e.badge === "new" ? true : e.badge === "none" ? false : b?.fresh,
       kicker: e.kicker || b?.kicker,
       picture: str(props[imgKey(e.id)]) || b?.picture,
+      pics: b?.pics,
       button: e.button || b?.button,
       facts: e.facts !== undefined && e.facts !== "" ? words(e.facts) : b?.facts,
       off: e.off,
@@ -134,13 +141,22 @@ export const shows = (it: { off?: Part[] }, part: Part) => !it.off?.includes(par
 
 export type Source = "courses" | "lessons" | "downloads" | "own"
 
+/** Which of the course's two pictures a shape crops from: Vertical for portrait and square, Horizontal for the rest. */
+export const placeOfShape = (shape: Shape): Place => placeOf(shape === "portrait" ? "poster" : shape === "square" ? "square" : "wide")
+/** The card with the picture of its own that suits the shape (a card picture the coach chose in Design wins). */
+export function forShape(item: MediaItem, shape: Shape): MediaItem {
+  if (item.picture || !item.pics) return item
+  const p = item.pics[placeOfShape(shape)]
+  return p?.src ? { ...item, picture: p.src, pictureFit: p.fit, pictureFocus: { x: p.x, y: p.y } } : item
+}
+
 /** The default poster shape for each source: courses as posters, lessons as frames, files as squares. */
 export const SHAPE_OF: Record<Source, Shape> = { courses: "portrait", lessons: "landscape", downloads: "square", own: "portrait" }
 
 /** The posters a source gives, from the coach's catalogue, the student's progress or the coach's files. */
 export function useMediaItems(source: Source): { items: MediaItem[]; title: string; href: string } {
-  const { coach, base } = useCoach()
-  const catalog = useCatalog(coach)
+  const { coach, base, preview } = useCoach()
+  const catalog = useCatalog(coach, preview)
   const progress = useProgress(coach.slug)
   const tier = useViewerTier(coach)
   const files = useDownloads(coach)
@@ -160,6 +176,7 @@ export function useMediaItems(source: Source): { items: MediaItem[]; title: stri
         sub: d.description,
         tags: [categoryLabel(d.category), d.file.type],
         tone: d.cover ?? i,
+        pics: d.picture ? { wide: { src: d.picture, ...d.pictureFocus }, poster: { src: d.picture, ...d.pictureFocus } } : undefined,
         href: `${base}/downloads`,
         status: `${d.file.type} · ${d.file.size}`,
         locked: d.tiers.length && !(tier && d.tiers.includes(tier)) ? needs(d.tiers) : undefined,
@@ -188,6 +205,7 @@ export function useMediaItems(source: Source): { items: MediaItem[]; title: stri
             sub: l.summary ?? c.title,
             tags: [c.title],
             tone: c.color,
+            pics: l.thumbnail ? { wide: { src: l.thumbnail, ...l.thumbnailFocus }, poster: { src: l.thumbnail, ...l.thumbnailFocus } } : undefined,
             href: `${base}/courses/${c.id}/${l.id}`,
             pct,
             status: pct ? `${Math.round((l.minutes * (100 - pct)) / 100)} min left` : `${l.minutes} min`,
@@ -208,6 +226,7 @@ export function useMediaItems(source: Source): { items: MediaItem[]; title: stri
       sub: c.tagline,
       tags: [c.area, `${st.lessons} lessons`],
       tone: c.color,
+      pics: { wide: picFor(c, "wide"), poster: picFor(c, "poster") },
       href: `${base}/courses/${c.id}`,
       pct: locked ? undefined : st.pct,
       locked,
@@ -280,7 +299,7 @@ export function useSlides(props: WidgetProps["props"]): Slide[] {
       const label = on("button") ? it.button : undefined
       return {
         id: it.id,
-        picture: it.picture,
+        picture: forShape(it, "landscape").picture,
         tone: it.tone,
         eyebrow: on("kicker") ? it.kicker || undefined : undefined,
         tags: on("tags") ? it.tags : [],

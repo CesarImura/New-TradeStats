@@ -2,247 +2,121 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Medal, Plus, Trophy } from "@/components/icons"
-import { toast } from "sonner"
+import { Plus, Trophy, Users } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { BADGES, COMPETITIONS, LEVELS, POINTS, RANK_METRICS } from "@/lib/data/people"
-import { LEADERBOARD } from "@/lib/data/sample"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { useGroups } from "@/lib/data/access"
+import { leaderboard, type Period, type RankingCompetition } from "@/lib/data/ranking"
 import { cn } from "@/lib/utils"
-import { Field, NativeSelect, Page, PageHeader, SettingRow, useCommunityData } from "../kit"
+import { PageHeader } from "../kit"
+import { useNewPlatform } from "../use-new-platform"
+import { AdminButton, AdminFilter, EmptyState, AdminSegmented, AdminTable, AdminTableFooter, AdminTableHead, AdminTabs, AdminTd, AdminTh, AdminTr, Callout } from "../ui"
+import { TabPanel } from "@/components/admin/ui"
+import { CompetitionModal } from "./competition-modal"
+import { Competitions } from "./competitions-tab"
+import { PointsAndBadges } from "./points-tab"
+import { useRanking } from "./use-ranking"
 
-export type RankingSetup = { metric: string; period: string; nicknames: boolean; optOut: boolean; competitions: typeof COMPETITIONS; points: typeof POINTS }
-export const DEFAULT_RANKING: RankingSetup = { metric: "discipline", period: "month", nicknames: true, optOut: true, competitions: COMPETITIONS, points: POINTS }
+const PERIODS = [{ value: "week", label: "This week" }, { value: "month", label: "This month" }, { value: "all", label: "All time" }] as const
+const TABS = [{ id: "leaderboard", label: "Leaderboard" }, { id: "competitions", label: "Competitions" }, { id: "points", label: "Points & badges" }] as const
+type Tab = (typeof TABS)[number]["id"]
 
-/** ADM-53 ranking and competitions, ADM-54 points, levels and badges. */
+/** Ranking (Figma 'Admin · 14 Ranking', 1485:118296: 01 Leaderboard, 02 Competitions, 03 New competition, 04 Points & badges). */
 export function RankingAdmin() {
   const { coach, base } = useCoach()
-  const [r, setR] = useCommunityData(coach.slug, "ranking", DEFAULT_RANKING)
-  const [creating, setCreating] = useState(false)
-  const set = (p: Partial<RankingSetup>) => setR((x) => ({ ...x, ...p }))
+  const fresh = useNewPlatform()
+  const [r, update] = useRanking(coach.slug)
+  const [tab, setTab] = useState<Tab>("leaderboard")
+  const [editing, setEditing] = useState<RankingCompetition | "new" | null>(null)
+  // The coach's view only: the student's leaderboard keeps its own period.
+  const [period, setPeriod] = useState<Period>("month")
+  const [group, setGroup] = useState("all")
 
   return (
-    <Page>
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
       <PageHeader
         title="Ranking"
-        text="Leaderboards and competitions that reward the right things: discipline and consistency, not only profit."
+        text="Leaderboard, competitions, points and badges"
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus /> New competition
-          </Button>
+          <AdminButton hierarchy={tab === "competitions" && r.competitions.length === 0 ? "secondary" : "primary"} onClick={() => setEditing("new")}>
+            New competition <Plus />
+          </AdminButton>
         }
       />
       {!coach.modules.ranking && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--ts-interactive)]/40 bg-[var(--ts-interactive)]/8 px-4 py-3 text-sm">
-          <Trophy className="size-4 text-[var(--ts-interactive)]" />
-          <span className="flex-1">Ranking is switched off, so students don&apos;t see it yet.</span>
-          <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`${base}/design`} />}>
-            Switch on in Design
-          </Button>
-        </div>
+        <Callout tone="warning" icon={<Trophy className="size-4" />} action={<AdminButton nativeButton={false} render={<Link href={`${base}/design`} />} hierarchy="secondary" size="md">Review</AdminButton>}>
+          Ranking is switched off, so students don&apos;t see it yet.
+        </Callout>
       )}
-      <Tabs defaultValue="leaderboard" className="gap-5">
-        <TabsList>
-          <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
-          <TabsTrigger value="competitions">Competitions</TabsTrigger>
-          <TabsTrigger value="points">Points & badges</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="leaderboard" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section className="grid content-start gap-1">
-            <h2 className="font-medium">What ranks students</h2>
-            <div className="mt-2 grid gap-2">
-              {RANK_METRICS.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => set({ metric: m.id })}
-                  className={cn("grid gap-0.5 rounded-lg border bg-card px-3 py-2.5 text-left", r.metric === m.id && "border-[var(--ts-interactive)]")}
-                >
-                  <span className="text-sm font-medium">{m.name}</span>
-                  <span className="text-xs text-muted-foreground">{m.text}</span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 divide-y rounded-lg border bg-card px-3">
-              <SettingRow label="Period">
-                <NativeSelect value={r.period} onChange={(e) => set({ period: e.target.value })}>
-                  <option value="week">This week</option>
-                  <option value="month">This month</option>
-                  <option value="all">All time</option>
-                </NativeSelect>
-              </SettingRow>
-              <SettingRow label="Nicknames instead of real names">
-                <Switch checked={r.nicknames} onCheckedChange={(v) => set({ nicknames: v })} />
-              </SettingRow>
-              <SettingRow label="Students can opt out" text="They still see their own position">
-                <Switch checked={r.optOut} onCheckedChange={(v) => set({ optOut: v })} />
-              </SettingRow>
-            </div>
-          </section>
-          <section className="grid content-start gap-2">
-            <h2 className="font-medium">
-              Now · {RANK_METRICS.find((m) => m.id === r.metric)?.name}
-            </h2>
-            <div className="divide-y rounded-lg border bg-card">
-              {LEADERBOARD.filter((l) => !l.me).map((l) => (
-                <div key={l.rank} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                  <span className={cn("w-6 text-center tabular-nums", l.rank <= 3 && "text-[var(--ts-cta)]")}>{l.rank}</span>
-                  <span className="flex-1">{r.nicknames ? l.name : l.name.replace(".", "")}</span>
-                  <span className="tabular-nums">{l.score}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        </TabsContent>
-
-        <TabsContent value="competitions">
-          <div className="overflow-x-auto rounded-lg border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Competition</TableHead>
-                  <TableHead>Ranks by</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Prize</TableHead>
-                  <TableHead className="text-right">Entrants</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {r.competitions.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2 font-medium">
-                        {c.name}
-                        <Badge variant={c.status === "running" ? "secondary" : "outline"} className="font-normal capitalize">
-                          {c.status}
-                        </Badge>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{RANK_METRICS.find((m) => m.id === c.metric)?.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {c.start} – {c.end}
-                    </TableCell>
-                    <TableCell className="whitespace-normal">{c.prize}</TableCell>
-                    <TableCell className="text-right tabular-nums">{c.entrants}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="points" className="grid gap-6 lg:grid-cols-3">
-          <section className="grid content-start gap-2">
-            <h2 className="font-medium">Points</h2>
-            <div className="divide-y rounded-lg border bg-card px-3">
-              {r.points.map((p, i) => (
-                <SettingRow key={p.action} label={p.action}>
-                  <Input
-                    type="number"
-                    value={p.points}
-                    onChange={(e) => set({ points: r.points.map((x, j) => (j === i ? { ...x, points: Number(e.target.value) } : x)) })}
-                    className="h-7 w-16 text-right tabular-nums"
-                    aria-label={`Points for ${p.action}`}
-                  />
-                </SettingRow>
-              ))}
-            </div>
-          </section>
-          <section className="grid content-start gap-2">
-            <h2 className="font-medium">Levels</h2>
-            <div className="divide-y rounded-lg border bg-card">
-              {LEVELS.map((l, i) => (
-                <div key={l.name} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                  <span className="grid size-6 place-items-center rounded-md bg-muted text-xs tabular-nums">{i + 1}</span>
-                  <span className="flex-1">{l.name}</span>
-                  <span className="text-muted-foreground tabular-nums">from {l.from}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="grid content-start gap-2">
-            <h2 className="font-medium">Badges</h2>
-            <div className="divide-y rounded-lg border bg-card">
-              {BADGES.map((b) => (
-                <div key={b.name} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                  <Medal className="size-4 text-[var(--ts-cta)]" />
-                  <span className="flex-1">{b.name}</span>
-                  <span className="text-muted-foreground tabular-nums">{b.earned} earned</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        </TabsContent>
-      </Tabs>
-      <NewCompetition
-        open={creating}
-        onOpenChange={setCreating}
-        onCreate={(c) => {
-          set({ competitions: [c, ...r.competitions] })
-          toast(`${c.name} scheduled`, { description: "Students see it in Ranking and get a notification." })
-        }}
-      />
-    </Page>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <AdminTabs label="Ranking sections" tabs={TABS} value={tab} onChange={setTab} />
+        {tab === "leaderboard" && <LeaderboardControls period={period} setPeriod={setPeriod} group={group} setGroup={setGroup} />}
+      </div>
+      <TabPanel value={tab} order={TABS.map((t) => t.id)}>
+        {tab === "leaderboard" && <Leaderboard rows={leaderboard(r.points, period, fresh)} group={group} fresh={fresh} showAll={() => setGroup("all")} />}
+        {tab === "competitions" && <Competitions r={r} update={update} fresh={fresh} onEdit={setEditing} onNew={() => setEditing("new")} />}
+        {tab === "points" && <PointsAndBadges r={r} update={update} />}
+      </TabPanel>
+      <CompetitionModal item={editing} list={r.competitions} update={update} onClose={() => setEditing(null)} onSaved={() => setTab("competitions")} />
+    </div>
   )
 }
 
-function NewCompetition({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange: (o: boolean) => void; onCreate: (c: (typeof COMPETITIONS)[number]) => void }) {
-  const [name, setName] = useState("")
-  const [metric, setMetric] = useState("consistency")
-  const [start, setStart] = useState("1 Nov")
-  const [end, setEnd] = useState("30 Nov")
-  const [prize, setPrize] = useState("")
+function LeaderboardControls({ period, setPeriod, group, setGroup }: { period: Period; setPeriod: (v: Period) => void; group: string; setGroup: (v: string) => void }) {
+  const { coach } = useCoach()
+  const groups = useGroups(coach)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New competition</DialogTitle>
-          <DialogDescription>Only verified broker trades count. Amounts are never shown, only percentages and scores.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="November discipline cup" />
-          </Field>
-          <Field label="Ranks by">
-            <NativeSelect value={metric} onChange={(e) => setMetric(e.target.value)}>
-              {RANK_METRICS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Starts">
-              <Input value={start} onChange={(e) => setStart(e.target.value)} />
-            </Field>
-            <Field label="Ends">
-              <Input value={end} onChange={(e) => setEnd(e.target.value)} />
-            </Field>
-          </div>
-          <Field label="Prize">
-            <Input value={prize} onChange={(e) => setPrize(e.target.value)} placeholder="A free month of Trading Desk" />
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button
-            disabled={!name.trim()}
-            onClick={() => {
-              onCreate({ id: `c${Date.now()}`, name: name.trim(), metric, start, end, prize: prize || "Bragging rights", entrants: 0, status: "scheduled" })
-              onOpenChange(false)
-              setName("")
-            }}
-          >
-            Create
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <div className="flex-1" />
+      <AdminSegmented size="sm" label="Period" value={period} onChange={setPeriod} options={PERIODS} className="w-[300px] max-sm:w-full" />
+      <AdminFilter label="Group" ariaLabel="Group" value={group} onValueChange={setGroup} options={[{ value: "all", label: "All groups" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]} />
+    </>
+  )
+}
+
+function Leaderboard({ rows: all, group, fresh, showAll }: { rows: ReturnType<typeof leaderboard>; group: string; fresh: boolean; showAll: () => void }) {
+  const { coach } = useCoach()
+    const rows = all.filter((b) => group === "all" || b.group === group)
+  const nobodyScores = rows.length > 0 && rows.every((b) => b.shown === 0)
+  // Figma 'Ranking · 01c Leaderboard · Nothing yet' (2874:43754): a group with nobody in it is an empty state, not an empty table.
+  if (!fresh && rows.length === 0) return <EmptyState icon={Users} title="No students in this group yet" description="Points appear here once someone in the group is active." actions={group !== "all" ? <AdminButton hierarchy="secondary" size="md" onClick={showAll}>Show all groups</AdminButton> : undefined} />
+  return (
+    <AdminTable minWidth={760} scrollLabel="Leaderboard" footer={<AdminTableFooter>{nobodyScores ? "No action gives points right now. Turn one on in Points & badges." : "Ranks by points: lessons and rules kept. Students can opt out."}</AdminTableFooter>}>
+      <AdminTableHead>
+        <AdminTh width={64}>#</AdminTh>
+        <AdminTh>Student</AdminTh>
+        <AdminTh width={200}>Tier</AdminTh>
+        <AdminTh width={130} align="end">Points</AdminTh>
+        <AdminTh width={140} align="end">Rules kept</AdminTh>
+        <AdminTh width={110} align="end">Move</AdminTh>
+      </AdminTableHead>
+      <tbody>
+        {rows.length === 0 && (
+          <tr className="border-t border-a-border">
+            <td colSpan={6} className="px-5 py-10 t-body-m text-a-text-2">
+              {/* Sticks to the visible part of a table that scrolls sideways, so it reads on a phone. */}
+              <span className="sticky left-5 grid w-[min(100%,calc(100vw-5rem))] justify-items-center gap-3 text-center sm:static sm:w-auto">
+                <span>No points yet. Students earn them with lessons and rules kept.</span>
+                              </span>
+            </td>
+          </tr>
+        )}
+        {rows.map((l, i) => (
+          <AdminTr key={l.id}>
+            <AdminTd className={cn("tabular-nums", i < 3 && "text-a-text-accent")}>{i + 1}</AdminTd>
+            <AdminTd>
+              <div className="flex min-w-0 items-center gap-2.5 text-a-text">
+                <Avatar className="size-8"><AvatarFallback>{l.initials}</AvatarFallback></Avatar>
+                <span className="min-w-0 break-words">{l.name}</span>
+              </div>
+            </AdminTd>
+            <AdminTd>{coach.tiers.find((t) => t.id === l.tier)?.name ?? "—"}</AdminTd>
+            <AdminTd align="end" className="text-a-text">{l.shown.toLocaleString("en")}</AdminTd>
+            <AdminTd align="end">{l.rules}%</AdminTd>
+            <AdminTd align="end" className={l.change > 0 ? "text-a-success" : l.change < 0 ? "text-a-danger" : ""}>{l.change > 0 ? `+${l.change}` : l.change < 0 ? `−${Math.abs(l.change)}` : "0"}</AdminTd>
+          </AdminTr>
+        ))}
+      </tbody>
+    </AdminTable>
   )
 }

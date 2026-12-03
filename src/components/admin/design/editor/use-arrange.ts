@@ -2,12 +2,13 @@
 
 import { useState } from "react"
 import { studentNav } from "@/components/coach/nav"
-import { designedHeight, dropAt, duplicateCard, fillGaps, fitCard, hasGaps, minHeight, minWidth, removeCard, stripAt, toTiles, type TileOptions } from "@/components/widgets/page-grid"
+import { designedHeight, dropAt, duplicateCard, fillGaps, fitCard, hasGaps, minHeight, minWidth, partsOf, removeCard, resizeCard, stripAt, toTiles, type TileOptions } from "@/components/widgets/page-grid"
 import { getWidget, heightOf } from "@/components/widgets/registry"
 import { isPageId, type Coach } from "@/lib/data/coaches"
 import { DENSITY } from "@/lib/theme/css"
 import { pageLayout } from "@/lib/theme/resolve"
 import type { CoachTheme } from "@/lib/theme/types"
+import { same } from "./canvas-parts"
 import { GAP, normalizeLayout, oneStar, phoneSequence, placeInOrder, stackOrder, uid, withCore, type PageId, type PageLayout, type WidgetInstance } from "@/lib/widgets/layout"
 import { toast } from "./canvas-toast"
 import type { useDraftEditor } from "./editor-shell"
@@ -67,12 +68,14 @@ export function useArrange({
     const titleRemoved = page !== "home" && !items.some((w) => w.type === "page-header") ? true : undefined
     // The phone's order survives edits that don't touch it; "phoneOrder" present (even unset) is the coach changing it.
     const phoneOrder = "phoneOrder" in next ? next.phoneOrder : layout.phoneOrder
-    savePages({ ...layouts, [tier]: { ...next, items, titleRemoved, tiles: true, ordered: true, phoneOrder } }, `${tier}-${key}`)
+    // Nothing was saved (the store says why): no notice may say it was.
+    if (!savePages({ ...layouts, [tier]: { ...next, items, titleRemoved, tiles: true, ordered: true, phoneOrder } }, `${tier}-${key}`)) return false
     if (demoted.length) {
       const names = demoted.map((w) => getWidget(w.type)?.name ?? "A widget").join(", ")
       toast(`${names} gave up ${demoted.length > 1 ? "their" : "its"} star.`, { description: "Only one Star per page; it is Accent now." })
     }
     if (inherits) toast(`${tierName} now has its own ${pageInfo.label} page. Other tiers keep the default.`)
+    return true
   }
   /** Saves the page as these tiles. */
   // `place`: the card that was moved or added, which takes its stacked place from where it landed. Without it (a line moved, a card removed
@@ -105,25 +108,27 @@ export function useArrange({
   /** Adds a card at the bottom of the last block, full width. */
   const append = (w: WidgetInstance) => {
     const next = dropAt(tiles, w, { end: true }, opts)
-    if (next) commitTiles(next, `add-${w.id}`, undefined, w.id)
+    return !!next && commitTiles(next, `add-${w.id}`, undefined, w.id)
   }
   const addWidget = (type: string) => {
     const def = getWidget(type)!
     const w: WidgetInstance = { id: uid(), type, x: 0, y: 0, w: 12, h: def.variants[0].h }
-    append(w)
+    if (!append(w)) return
     setSelected(w.id)
+    // Figma 'Arrange · 01 Toasts': every notice of the canvas (added, removed, main part stays, smallest size, star, own layout).
     toast(`${def.name} added at the bottom. Drag it where you want it.`)
   }
 
   const removeWidget = (id: string) => {
     if (pinned(id)) {
       toast(`${pageInfo.label} is the main part of this page, so it stays. Move or resize it instead.`)
-      return
+      return false
     }
     const def = getWidget(layout.items.find((w) => w.id === id)?.type ?? "")
-    commitTiles(removeCard(tiles, id), `del-${id}`)
+    if (!commitTiles(removeCard(tiles, id), `del-${id}`)) return false
     if (selected === id) setSelected(null)
     toast(`${def?.name ?? "Widget"} removed.`, { description: "Press ⌘Z to undo." })
+    return true
   }
   const duplicateWidget = (id: string) => {
     const w = tiles.find((c) => c.id === id)
@@ -131,13 +136,29 @@ export function useArrange({
     // A copy of the star is Accent: the original keeps the star. It goes directly below the original, the same size.
     const copy: WidgetInstance = { ...w, id: uid(), emphasis: w.emphasis === "star" ? "accent" : w.emphasis }
     const next = duplicateCard(tiles, id, copy)
-    if (next) commitTiles(next, `dup-${copy.id}`, undefined, copy.id)
-    setSelected(copy.id)
+    if (next && commitTiles(next, `dup-${copy.id}`, undefined, copy.id)) setSelected(copy.id)
   }
   const moveTo = (id: string, where: "top" | "bottom") => {
     const w = tiles.find((c) => c.id === id)
     const next = w && stripAt(tiles, w, where, opts)
     if (next) commitTiles(next, `order-${uid()}`, undefined, id)
+  }
+  /** The keyboard's move: one column left or right, half a row up or down, in its own block; what it lands on slides down. */
+  const nudge = (id: string, dx: number, dy: number) => {
+    const c = tiles.find((w) => w.id === id)
+    const part = partsOf(tiles).filter((p) => "tiles" in p)
+    const block = part.findIndex((p) => "tiles" in p && p.tiles.some((w) => w.id === id))
+    const own = part[block]
+    if (!c || !own || !("tiles" in own)) return
+    const top = Math.min(...own.tiles.map((w) => w.y))
+    const next = dropAt(tiles, c, { block, x: c.x + dx, y: c.y - top + dy }, opts)
+    if (next && !same(tiles, next)) commitTiles(next, `${id}-nudge`, undefined, id)
+  }
+  /** The keyboard's resize (Shift and an arrow): the right and bottom edges, by the same steps. */
+  const grow = (id: string, dx: number, dy: number) => {
+    const res = resizeCard(tiles, id, { r: dx !== 0, b: dy !== 0 }, { dx, dy }, opts)
+    if (!same(tiles, res.items)) commitTiles(res.items, `${id}-grow`)
+    else if (res.atMin) toast("That's as small as this widget gets.")
   }
   /** The phone's order: the widgets phones show, in the order they show them. */
   const phoneList = phoneSequence(stackOrder(layout), layout.phoneOrder).filter((w) => !w.hideOnPhone).map((w) => w.id)
@@ -157,7 +178,7 @@ export function useArrange({
   const useDefault = () => {
     const rest = { ...layouts }
     delete rest[tier]
-    savePages(rest, `reset-${tier}`)
+    if (!savePages(rest, `reset-${tier}`)) return
     toast(`${tierName} uses the default ${pageInfo.label} page again.`)
   }
 
@@ -184,6 +205,10 @@ export function useArrange({
     updateItem,
     clearOwnStyles,
     addWidget,
+    nudge,
+    grow,
+    /** A notice of the canvas. */
+    say: (message: string) => void toast(message),
     removeWidget,
     duplicateWidget,
     moveTo,

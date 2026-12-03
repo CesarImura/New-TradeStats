@@ -1,14 +1,16 @@
 "use client"
 
 import { useState } from "react"
-import { Heart, MessageCircle, Pin } from "@/components/icons"
-import { toast } from "sonner"
+import { Flag, Heart, MessageCircle, Pin } from "@/components/icons"
+import { toast } from "@/lib/toast"
 import type { Announcement } from "@/components/admin/community/community-admin"
+import { NO_ANNOUNCEMENTS, NO_REPORTS, REPORTS, type Report } from "@/components/admin/community/community-parts"
 import { useCommunityData } from "@/components/admin/kit"
 import { useCoach } from "@/components/coach/coach-provider"
 import { useStudentTier } from "@/components/courses/shared"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { DEFAULT_RULES, DEFAULT_SPACES, type Space } from "@/lib/data/community"
 import { ANNOUNCEMENTS } from "@/lib/data/people"
 import { useStored } from "@/lib/prototype-store"
@@ -16,18 +18,31 @@ import { cn } from "@/lib/utils"
 import { OwnTitle } from "@/components/student/own-title"
 
 const NO_LIKES: string[] = []
+const REPORT_REASONS = ["Signals or copy-trading", "Promotion of other groups", "Unkind to a member", "Off topic"]
 
 /** STU-30 the community feed: the coach's posts and announcements. Discord has its own page (StudentDiscord). */
 export function StudentCommunity({ props = {} }: { props?: Record<string, string | boolean> } = {}) {
   const { coach } = useCoach()
   const tier = useStudentTier()
-  const list = useStored<Announcement[]>(`${coach.slug}:announcements`, ANNOUNCEMENTS)
+  // A platform made in setup starts with no announcements, as in the admin.
+  const [list] = useCommunityData<Announcement[]>(coach.slug, "announcements", ANNOUNCEMENTS, NO_ANNOUNCEMENTS)
+  const [, setReports] = useCommunityData<Report[]>(coach.slug, "reports", REPORTS, NO_REPORTS)
+  const [reported, setReported] = useCommunityData(coach.slug, "reported", NO_LIKES)
   const [liked, setLiked] = useCommunityData(coach.slug, "liked", NO_LIKES)
-  const spaces = useStored<Space[]>(`${coach.slug}:spaces`, DEFAULT_SPACES)
+  // "Who sees it": a space for one tier shows only to that tier.
+  const spaces = useStored<Space[]>(`${coach.slug}:spaces`, DEFAULT_SPACES).filter((s) => !s.audience || s.audience === tier)
   const rules = useStored<string[]>(`${coach.slug}:rules`, DEFAULT_RULES).filter((r) => r.trim())
   const [space, setSpace] = useState("all")
   const [showRules, setShowRules] = useState(false)
-  const visible = list.filter((a) => !a.scheduled && (!a.tiers?.length || a.tiers.includes(tier)))
+  const spaceIds = spaces.map((s) => s.id)
+  const visible = list.filter((a) => !a.scheduled && (!a.tiers?.length || a.tiers.includes(tier)) && (!a.space || spaceIds.includes(a.space)))
+  const report = (a: Announcement, reason: string) => {
+    if (reported.includes(a.id)) return toast("You already reported this post")
+    const where = `#${spaces.find((s) => s.id === (a.space ?? "news"))?.name ?? "general"} · ${coach.coachName}`
+    setReports((l) => (l.some((r) => r.id === `p-${a.id}`) ? l.map((r) => (r.id === `p-${a.id}` ? { ...r, reports: r.reports + 1, when: "just now" } : r)) : [{ id: `p-${a.id}`, title: a.title, where, reason, reports: 1, when: "just now" }, ...l]))
+    setReported((l) => [...l, a.id])
+    toast("Thanks, we’ll take a look", { description: "The coach reviews reported posts." })
+  }
   const showSpaces = props.spaces !== false && spaces.length > 0
   const showRulesButton = props.rules !== false && rules.length > 0
   const shown = visible.filter((a) => space === "all" || (a.space ?? "news") === space).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
@@ -74,7 +89,7 @@ export function StudentCommunity({ props = {} }: { props?: Record<string, string
         )}
         <section className="flex flex-col gap-3">
           <h2 className="text-xl">{String(props.feedTitle || `From ${coach.coachName}`)}</h2>
-          {shown.length === 0 && <p className="rounded-(--radius) border border-dashed p-6 text-center text-sm text-muted-foreground">{space === "all" ? "No announcements yet." : "Nothing in this space yet."}</p>}
+          {shown.length === 0 && <p className="rounded-(--radius) border border-dashed p-6 text-center text-sm text-muted-foreground">{space === "all" ? "No announcements yet." : "Nothing in this space yet. Posting in spaces is coming soon."}</p>}
           {shown.map((a) => {
             const on = liked.includes(a.id)
             return (
@@ -96,6 +111,16 @@ export function StudentCommunity({ props = {} }: { props?: Record<string, string
                   <Button variant="ghost" size="sm" onClick={() => toast("Comments come with the full feed", { description: "For now you can react to posts." })}>
                     <MessageCircle /> 9
                   </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="ml-auto" aria-label={`Report ${a.title}`} />}>
+                      {reported.includes(a.id) ? "Reported" : "Report"} <Flag />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {REPORT_REASONS.map((r) => (
+                        <DropdownMenuItem key={r} onClick={() => report(a, r)}>{r}</DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </Card>
             )

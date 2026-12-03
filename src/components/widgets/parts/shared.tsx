@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react"
 import type { LucideIcon } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
+import type { Pic } from "@/lib/data/art"
 import { useStudentStart } from "@/lib/data/student-start"
 import type { WidgetPhase } from "@/lib/widgets/layout"
 import { cn } from "@/lib/utils"
@@ -102,7 +103,28 @@ export function WidgetEmpty({
 export const EDGE_TOP = "after:pointer-events-none after:absolute after:inset-0 after:z-10 after:shadow-[inset_1px_0_0_var(--card-edge),inset_-1px_0_0_var(--card-edge),inset_0_1px_0_var(--card-edge)]"
 export const EDGE_LEFT = "after:pointer-events-none after:absolute after:inset-0 after:z-10 after:shadow-[inset_1px_0_0_var(--card-edge),inset_0_1px_0_var(--card-edge),inset_0_-1px_0_var(--card-edge)]"
 
-export function Cover({ color = "var(--primary)", label, className }: { color?: string; hue?: number; label?: string; className?: string }) {
+/** The coach's own picture filling its parent: cropped around its focal point, or whole over a blurred copy with `fit`. */
+export function Fill({ pic }: { pic: Pic }) {
+  return pic.fit === "fit" ? (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL */}
+      <img src={pic.src} alt="" draggable={false} aria-hidden className="absolute inset-0 size-full scale-125 object-cover opacity-70 blur-xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL */}
+      <img src={pic.src} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
+    </>
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL
+    <img src={pic.src} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${pic.x ?? 50}% ${pic.y ?? 50}%` }} />
+  )
+}
+
+export function Cover({ color = "var(--primary)", label, pic, className }: { color?: string; hue?: number; label?: string; /** The course's own picture (Content v2): it replaces the sample drawing and its label. */ pic?: Pic; className?: string }) {
+  if (pic)
+    return (
+      <div className={cn("relative isolate overflow-hidden rounded-[min(var(--radius),8px)]", className)} style={{ background: `var(--cover-bg, color-mix(in oklab, ${color} 10%, var(--media-bg)))` }}>
+        <Fill pic={pic} />
+      </div>
+    )
   const candles = [38, 52, 44, 61, 55, 70, 64, 78, 72, 84]
   return (
     <div

@@ -7,7 +7,7 @@ import { ArrowRight, Lock, Play } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import { useMore } from "../parts/frame"
 import { ACCENT, TYPE, series } from "../parts/tokens"
-import { shows, type MediaItem, type Shape } from "./media-data"
+import { forShape, shows, type MediaItem, type Shape } from "./media-data"
 
 // Media widgets: posters in a row, a carousel or a grid (Shelf), and a full-width Featured hero (content.tsx Hero).
 // The one place widgets lay words over a picture with a fade (Gustavo, 30 Oct: an exception to "no gradients" for
@@ -43,11 +43,19 @@ export const CANDLES = [
  * (light on light themes, dark on dark ones), a candle chart rising into the corner with the accent on the last candle,
  * and, with `typeset`, the title set in the theme's heading font, as on a printed poster.
  */
-export function Art({ item, shape = "portrait", typeset, className }: { item: MediaItem; shape?: Shape; typeset?: boolean; className?: string }) {
+export function Art({ item: raw, shape = "portrait", typeset, className }: { item: MediaItem; shape?: Shape; typeset?: boolean; className?: string }) {
+  const item = forShape(raw, shape)
   if (item.picture)
-    return (
+    return item.pictureFit === "fit" ? (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL */}
+        <img src={item.picture} alt="" draggable={false} aria-hidden className={cn("absolute inset-0 size-full scale-125 object-cover opacity-70 blur-xl", className)} />
+        {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL */}
+        <img src={item.picture} alt="" draggable={false} className={cn("absolute inset-0 size-full object-contain", className)} />
+      </>
+    ) : (
       // eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL
-      <img src={item.picture} alt="" draggable={false} className={cn("absolute inset-0 size-full object-cover", className)} />
+      <img src={item.picture} alt="" draggable={false} className={cn("absolute inset-0 size-full object-cover", className)} style={{ objectPosition: `${item.pictureFocus?.x ?? 50}% ${item.pictureFocus?.y ?? 50}%` }} />
     )
   const candles = CANDLES[Math.abs(hash(item.id)) % CANDLES.length]
   const wide = WIDE.has(shape)
@@ -192,7 +200,8 @@ export const ctaOf = (item: MediaItem) => item.button || (item.locked ? `Needs $
  * the fade deepens and a "Start" line opens under the title; a press settles it back a touch. Reduced motion keeps the
  * reveal and drops the movement.
  */
-export function Tile({ item, shape, over, className }: { item: MediaItem; shape: Shape; over: boolean; className?: string }) {
+export function Tile({ item: raw, shape, over, className }: { item: MediaItem; shape: Shape; over: boolean; className?: string }) {
+  const item = forShape(raw, shape)
   const more = useMore("standard")
   const badges = !!item.picture
   const progress = item.pct !== undefined && shows(item, "progress")

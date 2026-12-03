@@ -24,8 +24,8 @@ export type CoursePageDraft = {
   lessons?: "list" | "cards"
 }
 
-/** The sections in the coach's order, each with whether it shows. */
+/** The sections in the coach's order, each with whether it shows. The header is always on: without it the page loses Start, Resume and See tiers. */
 export function courseSections(d: CoursePageDraft | undefined) {
   const order = [...(d?.order ?? []), ...COURSE_SECTIONS.map((s) => s.id).filter((id) => !(d?.order ?? []).includes(id))]
-  return order.map((id) => ({ ...COURSE_SECTIONS.find((s) => s.id === id)!, on: !d?.hidden?.includes(id) }))
+  return order.map((id) => ({ ...COURSE_SECTIONS.find((s) => s.id === id)!, on: id === "hero" || !d?.hidden?.includes(id) }))
 }

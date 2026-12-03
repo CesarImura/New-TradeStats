@@ -22,9 +22,11 @@ import {
   visibleLessons,
   type Course,
   type Lesson,
+  studentQuiz,
 } from "@/lib/data/learning"
 import { cn } from "@/lib/utils"
 import { moduleTiers, useAccess } from "@/lib/data/access"
+import { LessonArt } from "@/components/art/course-art"
 import { CourseCover, PreviewNotice, UpgradeDialog, hours, useStudentTier } from "./shared"
 
 const link = (p: string) => ({ nativeButton: false as const, render: <Link href={p} /> })
@@ -94,7 +96,7 @@ export function StudentCourse({ courseId }: { courseId: string }) {
             </div>
           ) : (
             <Button size="lg" onClick={() => setUpgrade(true)}>
-              <Lock /> Unlock
+              <Lock /> See tiers
             </Button>
           )}
         </div>
@@ -205,7 +207,7 @@ function LessonCard({ lesson, course, href, current, done, blocked, onLocked }: 
   const inner = (
     <>
       <div className="relative overflow-hidden">
-        <CourseCover course={{ ...course, cover: lesson.thumbnail ?? course.cover }} className="aspect-video" />
+        <LessonArt lesson={lesson} course={course} play={false} className="aspect-video" />
         <span className={cn("absolute inset-0 grid place-items-center text-white", blocked ? "bg-black/45" : "bg-black/10 transition-colors group-hover:bg-black/25")}>
           <span className="grid size-10 place-items-center rounded-full bg-black/45 backdrop-blur-sm">{icon}</span>
         </span>
@@ -264,7 +266,7 @@ function LessonRow({
         {note && <span className="truncate text-xs text-muted-foreground">{note}</span>}
       </span>
       <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
-        {lesson.quiz && <CircleHelp className="size-3.5" aria-label="Has a quiz" />}
+        {studentQuiz(lesson) && <CircleHelp className="size-3.5" aria-label="Has a quiz" />}
         {lesson.downloads.length > 0 && <FileDown className="size-3.5" aria-label="Has downloads" />}
       </span>
       <span className="w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{lesson.minutes} min</span>

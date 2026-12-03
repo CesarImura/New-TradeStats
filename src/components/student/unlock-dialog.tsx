@@ -1,7 +1,7 @@
 "use client"
 
 import { Lock } from "@/components/icons"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -26,7 +26,7 @@ export function UnlockDialog({ title, tiers, open, onOpenChange }: { title?: str
           <span className="text-sm text-muted-foreground">
             {tier && (
               <>
-                <span className="font-heading text-xl text-foreground">{tier.price}</span> / {tier.cadence}
+                {tier.cadence === "offer" ? "Ask your coach about the offer" : <><span className="font-heading text-xl text-foreground">{tier.price}</span> / {tier.cadence}</>}
               </>
             )}
           </span>
@@ -36,7 +36,7 @@ export function UnlockDialog({ title, tiers, open, onOpenChange }: { title?: str
               toast("Checkout would open here.", { description: `Upgrade to ${tier?.name ?? "the next tier"} with ${coach.coachName}.` })
             }}
           >
-            Upgrade to {tier?.name ?? "unlock"}
+            Upgrade to {tier?.name ?? "the next tier"}
           </Button>
         </DialogFooter>
       </DialogContent>

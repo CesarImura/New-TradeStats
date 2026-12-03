@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { Check, CircleHelp, X } from "@/components/icons"
-import { toast } from "sonner"
+import { toast } from "@/lib/toast"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { updateProgress, useProgress, type Lesson, type Quiz } from "@/lib/data/learning"
@@ -96,7 +96,7 @@ export function QuizCard({ lesson, quiz, nextTitle }: { lesson: Lesson; quiz: Qu
             <div className={cn("flex flex-wrap items-center gap-3 rounded-[var(--r-inner)] px-4 py-3 text-sm", score >= quiz.passMark ? "bg-profit/10" : "bg-loss/10")}>
               <span className="flex-1">
                 {score >= quiz.passMark
-                  ? `${score} of ${quiz.questions.length}. Well done.`
+                  ? `${score} of ${quiz.questions.length} correct. You passed.`
                   : `${score} of ${quiz.questions.length}. You need ${quiz.passMark}. Have another look at the chapters, then try again.`}
               </span>
               <Button size="sm" variant="outline" onClick={() => (setChecked(false), setAnswers({}))}>

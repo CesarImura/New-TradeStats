@@ -1,13 +1,15 @@
 "use client"
 
+import { toast } from "@/lib/toast"
 import { SizeObserver } from "../parts/resizing"
 import { useLayoutEffect, useRef } from "react"
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, Handshake, Image as ImageIcon, Play, Quote, Search, Sparkles, Type, Video } from "@/components/icons"
+import { ArrowRight, ArrowUpRight, Handshake, Lock, Image as ImageIcon, Play, Quote, Search, Sparkles, Type, Video } from "@/components/icons"
 import { useCoach } from "@/components/coach/coach-provider"
 import { Button } from "@/components/ui/button"
 import { askAi } from "@/lib/data/ai"
 import { AI_INSIGHT, AI_SAMPLE, COACH_PROFILE } from "@/lib/data/sample"
+import { useAccess, useViewerTier } from "@/lib/data/access"
 import { KIND_LABEL, useOffers, type PartnerOffer } from "@/lib/data/partners"
 import { cn } from "@/lib/utils"
 import { Chip, GREY, Label, WCard, useFigureFont } from "../parts/anatomy"
@@ -147,13 +149,13 @@ export function WelcomeVideo({ variant = "side", props }: WidgetProps) {
   const more = useMore("standard")
   const detailed = useMore("detailed")
   const { fixed } = useFrame()
-  const title = String(props.title || "Welcome in. Here's how to get the most out of it.")
+  const title = String(props.title || "Start here.")
   const text = String(props.text || "Two minutes on how the program works, what to do first, and how to reach me.")
   const pct = Math.round((WATCHED / LENGTH.s) * 100)
   const meta = `${coach.coachName} · ${LENGTH.label} · ${CHAPTERS.length} chapters`
   const chip = <Chip>{pct}% watched</Chip>
   const watch = (
-    <Button size="sm" className="w-fit shrink-0">
+    <Button size="sm" className="w-fit shrink-0" onClick={() => toast.success(`Resuming at ${CHAPTERS[1].at}`)}>
       <Play /> Resume at {CHAPTERS[1].at}
     </Button>
   )
@@ -382,17 +384,22 @@ export function Mark({ name, size = 28 }: { name: string; size?: number }) {
 /** Partner links: list (legend rows with the coach's codes), tiles (a logo wall), chips (one row). Reads the offers the coach switched on in Partners. */
 export function PartnerLinks({ variant = "list" }: WidgetProps) {
   const { coach, base } = useCoach()
-  const offers = useOffers(coach).filter((o) => o.on)
+  // Same rule as the Partners page: a deal for a higher tier is hidden from a student below it, or (when the coach shows locked things) listed with a lock and no outside link.
+  const tier = useViewerTier(coach)
+  const access = useAccess(coach.slug)
+  const isOpen = (o: PartnerOffer) => o.tiers.length === 0 || (!!tier && o.tiers.includes(tier))
+  const offers = useOffers(coach).filter((o) => o.on && (access.locked === "show" || isOpen(o)))
   const more = useMore("standard")
   const detailed = useMore("detailed")
   const withCode = offers.filter((o) => o.code).length
   const meta = `Tools ${coach.coachName} uses · ${withCode} codes`
   const disclosure = detailed && <span className={cn(TYPE.small, "mt-auto")}>Some of these are affiliate links.</span>
-  const href = (o: PartnerOffer) => o.url
+  // A locked deal opens the Partners page (where the unlock dialog is), never the partner's link.
+  const href = (o: PartnerOffer) => (isOpen(o) ? o.url : `${base}/partners`)
   const ext = { target: "_blank", rel: "noreferrer" } as const
 
   if (offers.length === 0) {
-    return <WidgetEmpty icon={Handshake} title="No partner offers yet" text={`Offers from the brokers, prop firms and tools ${coach.coachName} works with show here.`} />
+    return <WidgetEmpty icon={Handshake} title="No partner deals yet" text={`Deals from the brokers, prop firms and tools ${coach.coachName} works with show here.`} />
   }
 
   if (variant === "chips") {
@@ -401,7 +408,7 @@ export function PartnerLinks({ variant = "list" }: WidgetProps) {
         {/* Whole chips only; the rest are a "+N" away. */}
         <FitChips
           chips={offers.map((o) => (
-            <a key={o.id} href={href(o)} {...ext} className={cn("r-chip flex max-w-60 shrink-0 items-center gap-1.5 border py-1 pr-2 pl-1 text-[0.6875rem]", FX.chip, FX.focus)}>
+            <a key={o.id} href={href(o)} {...(isOpen(o) ? ext : {})} className={cn("r-chip flex max-w-60 shrink-0 items-center gap-1.5 border py-1 pr-2 pl-1 text-[0.6875rem]", FX.chip, FX.focus)}>
               <Mark name={o.name} size={18} />
               <span className="truncate">{o.name}</span>
               {detailed && <span className="truncate text-muted-foreground">{o.offer}</span>}
@@ -410,7 +417,7 @@ export function PartnerLinks({ variant = "list" }: WidgetProps) {
           more={(from) => (
             <ChipMore count={offers.length - from} label="partners">
               {offers.slice(from).map((o) => (
-                <a key={o.id} href={href(o)} {...ext} className={cn("flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm", FX.chip, FX.focus)}>
+                <a key={o.id} href={href(o)} {...(isOpen(o) ? ext : {})} className={cn("flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm", FX.chip, FX.focus)}>
                   <Mark name={o.name} size={18} />
                   <span className="min-w-0 flex-1 truncate">{o.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{o.offer}</span>
@@ -429,7 +436,7 @@ export function PartnerLinks({ variant = "list" }: WidgetProps) {
         <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 @xl:grid-cols-4">
           {offers.slice(0, detailed ? 8 : 4).map((o, i) => (
             <Drop key={o.id} level={tileDrop(i)}>
-              <a href={href(o)} {...ext} className={cn("group relative grid min-h-0 content-center justify-items-start gap-1 rounded-[min(var(--radius),8px)] border bg-card p-2", FX.tile, FX.focus)}>
+              <a href={href(o)} {...(isOpen(o) ? ext : {})} className={cn("group relative grid min-h-0 content-center justify-items-start gap-1 rounded-[min(var(--radius),8px)] border bg-card p-2", FX.tile, FX.focus)}>
                 <span className="max-w-full truncate pr-5 font-heading text-[0.8125rem] leading-5 font-medium tracking-tight">{o.name}</span>
                 {/* Opens the partner's site: the arrow says so, and wakes up on hover. */}
                 <ArrowUpRight aria-hidden className="absolute top-2 right-2 size-3.5 text-muted-foreground transition-[color,translate] duration-150 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-foreground" />
@@ -456,12 +463,12 @@ export function PartnerLinks({ variant = "list" }: WidgetProps) {
           <a
             key={o.id}
             href={href(o)}
-            {...ext}
+            {...(isOpen(o) ? ext : {})}
             className={cn("group flex min-w-0 items-center gap-2.5 focus-visible:rounded-sm border-[color:color-mix(in_oklab,var(--foreground)_7%,transparent)] py-1.5", FX.focus)}
           >
             <Mark name={o.name} size={more ? 28 : 22} />
             <span className="grid min-w-[6.5rem] flex-1">
-              <span className="truncate font-heading text-[0.8125rem] leading-5 font-medium tracking-tight group-hover:underline">{o.name}</span>
+              <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-heading text-[0.8125rem] leading-5 font-medium tracking-tight group-hover:underline">{o.name}</span>{!isOpen(o) && <Lock aria-label="Locked" className="size-3 shrink-0 text-muted-foreground" />}</span>
               {more && <span className={cn(TYPE.small, "truncate")}>{KIND_LABEL[o.kind]}</span>}
             </span>
             <span className="flex min-w-0 max-w-[58%] shrink items-center gap-1.5">
@@ -493,7 +500,7 @@ function AskBox({ placeholder = "Ask about a lesson or your trades…" }: { plac
     <div className="flex w-full min-w-0 items-center gap-2 rounded-[var(--button-radius,var(--radius))] border bg-background py-1 pr-1 pl-3 text-foreground">
       <Search className="size-3.5 shrink-0 text-muted-foreground" />
       <span className={cn(TYPE.body, "min-w-0 flex-1 truncate text-left text-muted-foreground")}>{placeholder}</span>
-      <Button size="sm">Ask</Button>
+      <Button size="sm" onClick={() => toast("Your question goes to the assistant")}>Ask</Button>
     </div>
   )
 }
